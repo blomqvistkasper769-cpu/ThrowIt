@@ -419,3 +419,4 @@ function saveThrowClip() {
   throwStart = null;
   throwEnd = null;
 }
+console.log("THROWIT JAVASCRIPT LOADED");
