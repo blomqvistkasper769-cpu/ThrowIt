@@ -1,0 +1,122 @@
+
+<div class="app">
+  <header>
+    <h1>THROW<span>IT</span></h1>
+    <p>Understand your throw. Improve your game.</p>
+  </header>
+
+  <section id="home">
+    <main>
+      <button class="tile" onclick="showPage('record')">
+        <small>01 / TRAIN</small>
+        <h2>Record yourself</h2>
+        <p>Analyse your own throwing technique.</p>
+      </button>
+
+      <button class="tile" onclick="showPage('professional')">
+        <small>02 / LEARN</small>
+        <h2>Professional throws</h2>
+        <p>Study professional players.</p>
+      </button>
+
+      <button class="tile" onclick="showPage('saves')">
+        <small>03 / YOUR LIBRARY</small>
+        <h2>Saves</h2>
+        <p>Find your saved videos and analyses.</p>
+      </button>
+
+      <button class="tile" onclick="showPage('exercises')">
+        <small>04 / IMPROVE</small>
+        <h2>Exercises</h2>
+        <p>Practise and build consistency.</p>
+      </button>
+    </main>
+  </section>
+
+  <section id="record" hidden>
+    <button class="back" onclick="showPage('home')">← Back</button>
+    <h2>Record yourself</h2>
+    <p>Upload a video of your dart throw.</p>
+
+    <div class="upload-box">
+      <h3>Side view</h3>
+      <p>Upload a video filmed from the side.</p>
+      <input type="file" accept="video/*" id="sideVideo">
+      <video id="sidePreview" controls hidden></video>
+    </div>
+
+    <div class="upload-box">
+      <h3>Front view</h3>
+      <p>Upload a video filmed from the front.</p>
+      <input type="file" accept="video/*" id="frontVideo">
+      <video id="frontPreview" controls hidden></video>
+    </div>
+
+    
+<div class="analysis-options">
+  <h3>Choose your analysis</h3>
+
+  <button class="analysis-button" onclick="startAnalysis('full')">
+    <strong>Full analysis</strong>
+    <span>Use both camera angles for a more complete analysis.</span>
+  </button>
+
+  <button class="analysis-button" onclick="startAnalysis('single')">
+    <strong>Single video analysis</strong>
+    <span>Analyse one video angle.</span>
+  </button>
+
+  <p id="analysisMessage" class="note"></p>
+</div>
+
+<div class="throw-review">
+  <h3>Detected throws</h3>
+  <p>Review your nine throws before analysis.</p>
+
+  <button onclick="detectThrows()">
+    Find my throws
+  </button>
+
+  <p id="detectionMessage">
+    Upload a video to get started.
+  </p>
+
+  
+ <div id="throwList"></div> 
+<div id="throwPlayer" class="upload-box" hidden>
+  <h3 id="throwTitle">Throw 1</h3>
+  <video id="throwClip" controls></video>
+  <div>
+  <button onclick="setThrowStart()">Set start</button>
+  <button onclick="setThrowEnd()">Set end</button>
+  <button onclick="saveThrowClip()">Save throw</button>
+  <p id="clipMessage">No start or end selected.</p>
+</div>
+  <p>Replay your throw and study your technique.</p>
+  <button onclick="document.getElementById('throwPlayer').hidden = true">
+    Close player
+  </button>
+</div>
+
+</div>
+
+  </section>
+
+  <section id="professional" hidden>
+    <button class="back" onclick="showPage('home')">← Back</button>
+    <h2>Professional throws</h2>
+    <p>Professional player profiles are coming soon.</p>
+  </section>
+
+  <section id="saves" hidden>
+    <button class="back" onclick="showPage('home')">← Back</button>
+    <h2>Saves</h2>
+    <p>Your saved analyses will appear here.</p>
+  </section>
+
+  <section id="exercises" hidden>
+    <button class="back" onclick="showPage('home')">← Back</button>
+    <h2>Exercises</h2>
+    <p>Training exercises are coming soon.</p>
+  </section>
+</div>
