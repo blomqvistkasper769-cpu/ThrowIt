@@ -12,19 +12,16 @@
         <h2>Record yourself</h2>
         <p>Analyse your own throwing technique.</p>
       </button>
-
       <button class="tile" onclick="showPage('professional')">
         <small>02 / LEARN</small>
         <h2>Professional throws</h2>
         <p>Study professional players.</p>
       </button>
-
       <button class="tile" onclick="showPage('saves')">
         <small>03 / YOUR LIBRARY</small>
         <h2>Saves</h2>
         <p>Find your saved videos and analyses.</p>
       </button>
-
       <button class="tile" onclick="showPage('exercises')">
         <small>04 / IMPROVE</small>
         <h2>Exercises</h2>
@@ -52,54 +49,41 @@
       <video id="frontPreview" controls hidden></video>
     </div>
 
-    
-<div class="analysis-options">
-  <h3>Choose your analysis</h3>
+    <div class="analysis-options">
+      <h3>Choose your analysis</h3>
+      <button class="analysis-button" onclick="startAnalysis('full')">
+        <strong>Full analysis</strong>
+        <span>Use both camera angles for a more complete analysis.</span>
+      </button>
+      <button class="analysis-button" onclick="startAnalysis('single')">
+        <strong>Single video analysis</strong>
+        <span>Analyse one video angle.</span>
+      </button>
+      <p id="analysisMessage" class="note"></p>
+    </div>
 
-  <button class="analysis-button" onclick="startAnalysis('full')">
-    <strong>Full analysis</strong>
-    <span>Use both camera angles for a more complete analysis.</span>
-  </button>
+    <div class="throw-review">
+      <h3>Detected throws</h3>
+      <p>Review your nine throws before analysis.</p>
+      <button onclick="detectThrows()">Find my throws</button>
+      <p id="detectionMessage">Upload a video to get started.</p>
+      <div id="throwList"></div>
 
-  <button class="analysis-button" onclick="startAnalysis('single')">
-    <strong>Single video analysis</strong>
-    <span>Analyse one video angle.</span>
-  </button>
-
-  <p id="analysisMessage" class="note"></p>
-</div>
-
-<div class="throw-review">
-  <h3>Detected throws</h3>
-  <p>Review your nine throws before analysis.</p>
-
-  <button onclick="detectThrows()">
-    Find my throws
-  </button>
-
-  <p id="detectionMessage">
-    Upload a video to get started.
-  </p>
-
-  
- <div id="throwList"></div> 
-<div id="throwPlayer" class="upload-box" hidden>
-  <h3 id="throwTitle">Throw 1</h3>
-  <video id="throwClip" controls></video>
-  <div>
-  <button onclick="setThrowStart()">Set start</button>
-  <button onclick="setThrowEnd()">Set end</button>
-  <button onclick="saveThrowClip()">Save throw</button>
-  <p id="clipMessage">No start or end selected.</p>
-</div>
-  <p>Replay your throw and study your technique.</p>
-  <button onclick="document.getElementById('throwPlayer').hidden = true">
-    Close player
-  </button>
-</div>
-
-</div>
-
+      <div id="throwPlayer" class="upload-box" hidden>
+        <h3 id="throwTitle">Throw 1</h3>
+        <video id="throwClip" controls></video>
+        <div>
+          <button onclick="setThrowStart()">Set start</button>
+          <button onclick="setThrowEnd()">Set end</button>
+          <button onclick="saveThrowClip()">Save throw</button>
+          <p id="clipMessage">No start or end selected.</p>
+        </div>
+        <p>Replay your throw and study your technique.</p>
+        <button onclick="document.getElementById('throwPlayer').hidden = true">
+          Close player
+        </button>
+      </div>
+    </div>
   </section>
 
   <section id="professional" hidden>
@@ -120,6 +104,7 @@
     <p>Training exercises are coming soon.</p>
   </section>
 </div>
+
 <script type="module">
 import { FilesetResolver, PoseLandmarker } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
 
@@ -129,3 +114,7 @@ window.ThrowItPoseReady = (async () => {
   return true;
 })();
 </script>
+
+<script src="script.js"></script>
+</body>
+</html>
