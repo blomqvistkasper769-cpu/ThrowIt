@@ -15,7 +15,7 @@ let currentClipUrl = null;
 // PAGE NAVIGATION
 // -------------------------
 
-function showPage(page) {
+window.showPage = function(page) {
   ["home", "record", "professional", "saves", "exercises"]
     .forEach(id => {
       const section = document.getElementById(id);
