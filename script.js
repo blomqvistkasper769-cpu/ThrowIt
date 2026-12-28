@@ -421,12 +421,10 @@ function saveThrowClip() {
 }
 console.log("THROWIT JAVASCRIPT LOADED");
 async function checkPoseEngine() {
-  if (!window.ThrowItPose) {
-    console.log("MediaPipe is not ready yet.");
-    return;
-  }
+  await window.ThrowItPoseReady;
 
-  console.log("PoseLandmarker available:", 
+  console.log(
+    "PoseLandmarker available:",
     typeof window.ThrowItPose.PoseLandmarker === "function"
   );
 }
