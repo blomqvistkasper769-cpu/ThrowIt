@@ -643,8 +643,8 @@ window.testPoseOnVideo = function() {
           if (interval > 0.001) {
             // Stronger movement prediction.
             const prediction = Math.min(
-              1.7,
-              (delay / interval) * 1.7
+              2.25,
+              (delay / interval) * 2.25
             );
 
             newLandmarks.forEach((point, index) => {
