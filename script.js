@@ -590,6 +590,7 @@ window.testPoseOnVideo = async function () {
 // THROWIT - LIVE AI SKELETON OVERLAY
 // =====================================
 
+
 (function setupPoseOverlay() {
   const video = document.getElementById("sidePreview");
   const canvas = document.getElementById("poseCanvas");
@@ -604,8 +605,10 @@ window.testPoseOnVideo = async function () {
 
   let animationId = null;
   let lastDetectionTime = 0;
+  let smoothLandmarks = null;
 
-  // Prepare canvas size to match the video.
+  const DETECTION_INTERVAL = 42;
+
   function resizeCanvas() {
     if (!video.videoWidth || !video.videoHeight) return;
 
@@ -613,37 +616,56 @@ window.testPoseOnVideo = async function () {
     canvas.height = video.videoHeight;
   }
 
-  // Draw one arm using shoulder, elbow and wrist.
+  function smoothPose(newLandmarks) {
+    if (!smoothLandmarks) {
+      smoothLandmarks = newLandmarks.map(point => ({ ...point }));
+      return;
+    }
+
+    newLandmarks.forEach((point, index) => {
+      const previous = smoothLandmarks[index];
+
+      const movement = Math.hypot(
+        point.x - previous.x,
+        point.y - previous.y
+      );
+
+      // Fast movements get less smoothing to reduce delay.
+      const alpha = Math.min(
+        0.9,
+        Math.max(0.35, 0.35 + movement * 8)
+      );
+
+      previous.x += (point.x - previous.x) * alpha;
+      previous.y += (point.y - previous.y) * alpha;
+      previous.z += (point.z - previous.z) * alpha;
+      previous.visibility = point.visibility;
+    });
+  }
+
   function drawArm(landmarks, shoulderIndex, elbowIndex, wristIndex) {
-    const shoulder = landmarks[shoulderIndex];
-    const elbow = landmarks[elbowIndex];
-    const wrist = landmarks[wristIndex];
+    const points = [
+      landmarks[shoulderIndex],
+      landmarks[elbowIndex],
+      landmarks[wristIndex]
+    ];
 
-    if (!shoulder || !elbow || !wrist) return;
+    if (points.some(point =>
+      !point || point.visibility < 0.35
+    )) return;
 
-    if (
-      shoulder.visibility < 0.35 ||
-      elbow.visibility < 0.35 ||
-      wrist.visibility < 0.35
-    ) return;
-
-    const points = [shoulder, elbow, wrist];
-
-    // Draw connecting lines.
     ctx.beginPath();
     ctx.moveTo(
-      shoulder.x * canvas.width,
-      shoulder.y * canvas.height
+      points[0].x * canvas.width,
+      points[0].y * canvas.height
     );
-
     ctx.lineTo(
-      elbow.x * canvas.width,
-      elbow.y * canvas.height
+      points[1].x * canvas.width,
+      points[1].y * canvas.height
     );
-
     ctx.lineTo(
-      wrist.x * canvas.width,
-      wrist.y * canvas.height
+      points[2].x * canvas.width,
+      points[2].y * canvas.height
     );
 
     ctx.strokeStyle = "#39ff14";
@@ -652,7 +674,6 @@ window.testPoseOnVideo = async function () {
     ctx.lineJoin = "round";
     ctx.stroke();
 
-    // Draw the three joint points.
     points.forEach(point => {
       ctx.beginPath();
       ctx.arc(
@@ -665,48 +686,49 @@ window.testPoseOnVideo = async function () {
 
       ctx.fillStyle = "#ffffff";
       ctx.fill();
-
       ctx.strokeStyle = "#39ff14";
       ctx.lineWidth = 3;
       ctx.stroke();
     });
   }
 
-  // Detect and draw the body.
-  function drawPose() {
-    if (!window.throwItPoseLandmarker) return;
-
+  function drawPose(forceDetection = false) {
     if (!video.videoWidth || !video.videoHeight) return;
 
     resizeCanvas();
 
     const now = performance.now();
 
-    // Limit AI processing to about 15 frames per second.
-    if (now - lastDetectionTime < 66) return;
+    if (
+      window.throwItPoseLandmarker &&
+      (forceDetection || now - lastDetectionTime >= DETECTION_INTERVAL)
+    ) {
+      lastDetectionTime = now;
 
-    lastDetectionTime = now;
+      try {
+        const result =
+          window.throwItPoseLandmarker.detectForVideo(video, now);
 
-    try {
-      const result =
-        window.throwItPoseLandmarker.detectForVideo(video, now);
+        const landmarks = result.landmarks?.[0];
 
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-      const landmarks = result.landmarks?.[0];
-
-      if (!landmarks) return;
-
-      // Draw both arms so either throwing hand can be tracked.
-      drawArm(landmarks, 11, 13, 15);
-      drawArm(landmarks, 12, 14, 16);
-
-    } catch (error) {
-      console.error("Pose drawing error:", error);
+        if (landmarks) {
+          smoothPose(landmarks);
+        } else {
+          smoothLandmarks = null;
+        }
+      } catch (error) {
+        console.error("Pose drawing error:", error);
+      }
     }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (!smoothLandmarks) return;
+
+    drawArm(smoothLandmarks, 11, 13, 15);
+    drawArm(smoothLandmarks, 12, 14, 16);
   }
 
-  // Keep the skeleton updated while the video plays.
   function animate() {
     if (video.paused || video.ended) {
       animationId = null;
@@ -714,7 +736,6 @@ window.testPoseOnVideo = async function () {
     }
 
     drawPose();
-
     animationId = requestAnimationFrame(animate);
   }
 
@@ -734,12 +755,17 @@ window.testPoseOnVideo = async function () {
       animationId = null;
     }
 
-    drawPose();
+    drawPose(true);
   });
 
-  video.addEventListener("seeked", drawPose);
+  video.addEventListener("seeked", function() {
+    smoothLandmarks = null;
+    lastDetectionTime = 0;
+    drawPose(true);
+  });
 
   window.addEventListener("resize", resizeCanvas);
 
-  console.log("ThrowIt pose overlay ready!");
+  console.log("ThrowIt improved pose overlay ready!");
 })();
+
