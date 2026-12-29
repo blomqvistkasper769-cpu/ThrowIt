@@ -578,7 +578,7 @@ window.testPoseOnVideo = async function() {
         point.y - previous.y
       );
 
-      const alpha = Math.min(0.95, 0.75 + movement * 5);
+      const alpha = Math.min(1,0, 0.95 + movement * 2);
 
       previous.x += (point.x - previous.x) * alpha;
       previous.y += (point.y - previous.y) * alpha;
