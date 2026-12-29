@@ -646,7 +646,15 @@ window.testPoseOnVideo = function() {
               1.3,
               (delay / interval) * 1.0
             );
+if (!window.throwItDebugTime || performance.now() - window.throwItDebugTime > 1000) {
+  console.log("THROWIT DEBUG:", {
+    delay: delay.toFixed(3),
+    interval: interval.toFixed(3),
+    prediction: prediction.toFixed(3)
+  });
 
+  window.throwItDebugTime = performance.now();
+}
             newLandmarks.forEach((point, index) => {
               const previous = previousRawLandmarks[index];
 
