@@ -1,18 +1,28 @@
+
 // =====================================
 // THROWIT - POSE WORKER
 // =====================================
 
-importScripts(
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.js"
-);
+const MEDIAPIPE_VERSION = "0.10.36-rc.20260613";
 
-const { FilesetResolver, PoseLandmarker } = Vision;
+const MEDIAPIPE_BUNDLE =
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" +
+  MEDIAPIPE_VERSION +
+  "/vision_bundle.js";
+
+const MEDIAPIPE_WASM =
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@" +
+  MEDIAPIPE_VERSION +
+  "/wasm";
+
+const MODEL_URL =
+  "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 
 let poseLandmarker = null;
 let initializing = false;
 
 // =====================================
-// INITIALIZE MEDIAPIPE
+// LOAD MEDIAPIPE
 // =====================================
 
 async function initialize() {
@@ -23,16 +33,25 @@ async function initialize() {
   try {
     self.postMessage({ type: "loading" });
 
+    console.log("Loading MediaPipe:", MEDIAPIPE_VERSION);
+
+    importScripts(MEDIAPIPE_BUNDLE);
+
+    const { FilesetResolver, PoseLandmarker } = Vision;
+
+    if (!FilesetResolver || !PoseLandmarker) {
+      throw new Error("MediaPipe classes could not be loaded.");
+    }
+
     const vision = await FilesetResolver.forVisionTasks(
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      MEDIAPIPE_WASM
     );
 
     poseLandmarker = await PoseLandmarker.createFromOptions(
       vision,
       {
         baseOptions: {
-          modelAssetPath:
-            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+          modelAssetPath: MODEL_URL,
           delegate: "CPU"
         },
         runningMode: "VIDEO",
@@ -42,9 +61,11 @@ async function initialize() {
 
     self.postMessage({ type: "ready" });
 
-    console.log("ThrowIt AI worker ready!");
+    console.log("ThrowIt AI Worker ready!");
 
   } catch (error) {
+    console.error("Worker initialization failed:", error);
+
     self.postMessage({
       type: "error",
       message: error.message || String(error)
@@ -56,7 +77,7 @@ async function initialize() {
 }
 
 // =====================================
-// RECEIVE MESSAGES
+// RECEIVE VIDEO FRAMES
 // =====================================
 
 self.onmessage = async function(event) {
@@ -67,33 +88,40 @@ self.onmessage = async function(event) {
     return;
   }
 
-  if (data.type === "frame" && poseLandmarker) {
-    const bitmap = data.bitmap;
+  if (data.type !== "frame") return;
 
-    try {
-      const start = performance.now();
+  const bitmap = data.bitmap;
 
-      const result = poseLandmarker.detectForVideo(
-        bitmap,
-        data.timestamp
-      );
+  if (!poseLandmarker) {
+    if (bitmap) bitmap.close();
+    return;
+  }
 
-      self.postMessage({
-        type: "result",
-        landmarks: result.landmarks?.[0] || null,
-        analysisTime: performance.now() - start,
-        timestamp: data.timestamp,
-        videoTime: data.videoTime
-      });
+  try {
+    const start = performance.now();
 
-    } catch (error) {
-      self.postMessage({
-        type: "error",
-        message: error.message || String(error)
-      });
+    const result = poseLandmarker.detectForVideo(
+      bitmap,
+      data.timestamp
+    );
 
-    } finally {
-      if (bitmap) bitmap.close();
-    }
+    const analysisTime = performance.now() - start;
+
+    self.postMessage({
+      type: "result",
+      landmarks: result.landmarks?.[0] || null,
+      analysisTime: analysisTime,
+      timestamp: data.timestamp,
+      videoTime: data.videoTime
+    });
+
+  } catch (error) {
+    self.postMessage({
+      type: "error",
+      message: error.message || String(error)
+    });
+
+  } finally {
+    if (bitmap) bitmap.close();
   }
 };
