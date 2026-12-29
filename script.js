@@ -191,6 +191,7 @@ window.detectThrows = async function() {
         for (let p = 0; p < gray.length; p++) {
           movement += Math.abs(gray[p] - previousFrame[p]);
         }
+
         movement /= gray.length;
       }
 
@@ -421,10 +422,12 @@ const poseWorker = new Worker("./pose-worker.js", {
 
 let workerReady = false;
 let workerBusy = false;
+
 let smoothLandmarks = null;
 let displayedLandmarks = null;
 let targetLandmarks = null;
 let previousLandmarks = null;
+
 let lastDetectionTime = 0;
 let lastPerformanceLog = 0;
 let pendingPoseTest = false;
@@ -450,6 +453,8 @@ poseWorker.onmessage = function(event) {
     workerBusy = false;
 
     if (data.landmarks) {
+      previousLandmarks = targetLandmarks;
+      targetLandmarks = data.landmarks;
       smoothLandmarks = data.landmarks;
 
       if (pendingPoseTest) {
@@ -618,49 +623,41 @@ window.testPoseOnVideo = async function() {
       ctx.stroke();
     });
   }
-let displayedLandmarks = null;
-let previousLandmarks = null;
-let targetLandmarks = null;
-let interpolationProgress = 1;
-function drawPose() {
-  if (!video.videoWidth || !video.videoHeight) return;
 
-  if (
-    canvas.width !== video.videoWidth ||
-    canvas.height !== video.videoHeight
-  ) {
-    resizeCanvas();
+  function drawPose() {
+    if (!video.videoWidth || !video.videoHeight) return;
+
+    if (
+      canvas.width !== video.videoWidth ||
+      canvas.height !== video.videoHeight
+    ) {
+      resizeCanvas();
+    }
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    if (!targetLandmarks) return;
+
+    if (!displayedLandmarks) {
+      displayedLandmarks = targetLandmarks.map(point => ({ ...point }));
+    }
+
+    displayedLandmarks = displayedLandmarks.map((previous, index) => {
+      const target = targetLandmarks[index];
+
+      if (!target) return previous;
+
+      return {
+        ...target,
+        x: previous.x + (target.x - previous.x) * 0.18,
+        y: previous.y + (target.y - previous.y) * 0.18,
+        z: previous.z + (target.z - previous.z) * 0.18
+      };
+    });
+
+    drawArm(displayedLandmarks, 11, 13, 15);
+    drawArm(displayedLandmarks, 12, 14, 16);
   }
-
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-  if (!targetLandmarks) return;
-
-  if (!displayedLandmarks) {
-    displayedLandmarks = targetLandmarks.map(point => ({ ...point }));
-  }
-
-  const now = performance.now();
-
-  interpolationProgress = Math.min(
-    1,
-    interpolationProgress + 0.12
-  );
-
-  displayedLandmarks = targetLandmarks.map((point, index) => {
-    const previous = displayedLandmarks[index];
-
-    return {
-      ...point,
-      x: previous.x + (point.x - previous.x) * 0.18,
-      y: previous.y + (point.y - previous.y) * 0.18,
-      z: previous.z + (point.z - previous.z) * 0.18
-    };
-  });
-
-  drawArm(displayedLandmarks, 11, 13, 15);
-  drawArm(displayedLandmarks, 12, 14, 16);
-}
 
   function animate() {
     if (video.ended) {
@@ -698,7 +695,11 @@ function drawPose() {
 
   video.addEventListener("seeked", function() {
     smoothLandmarks = null;
+    displayedLandmarks = null;
+    targetLandmarks = null;
+    previousLandmarks = null;
     lastDetectionTime = 0;
+
     drawPose();
 
     if (!video.paused) {
