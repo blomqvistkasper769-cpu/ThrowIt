@@ -1,3 +1,4 @@
+
 // =====================================
 // THROWIT - MAIN JAVASCRIPT
 // =====================================
@@ -467,7 +468,7 @@ function failWorker(reason) {
 
 function initializeThrowItWorker() {
   try {
-poseWorker = new Worker("./pose-worker.js?v=20261229d");
+    poseWorker = new Worker("./pose-worker.js?v=20261229e");
 
     poseWorker.onmessage = function(event) {
       const data = event.data;
@@ -611,7 +612,6 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
       ? 0
       : sampleTime - previousSampleTime;
 
-  // Keep the existing movement prediction.
   if (
     previousRawLandmarks &&
     interval > 0.001 &&
@@ -851,6 +851,38 @@ window.testPoseOnVideo = async function() {
   }
 
   // =====================================
+  // CREATE A SCALED BITMAP DIRECTLY
+  // =====================================
+
+  async function createAnalysisBitmap() {
+    const width = analysisCanvas.width;
+    const height = analysisCanvas.height;
+
+    // Preferred method: create the scaled bitmap directly
+    // from the video, avoiding an extra canvas copy.
+    try {
+      return await createImageBitmap(video, {
+        resizeWidth: width,
+        resizeHeight: height,
+        resizeQuality: "low"
+      });
+
+    } catch (error) {
+      // Compatibility fallback for browsers that do not
+      // support resizing directly from a video element.
+      analysisCtx.drawImage(
+        video,
+        0,
+        0,
+        width,
+        height
+      );
+
+      return await createImageBitmap(analysisCanvas);
+    }
+  }
+
+  // =====================================
   // SEND FRAME TO WORKER
   // =====================================
 
@@ -863,26 +895,17 @@ window.testPoseOnVideo = async function() {
       return;
     }
 
-    // Never build a backlog. Wait for the previous AI result.
+    // Never build a backlog of old frames.
     if (workerFramePending) return;
 
     const now = performance.now();
+    const sampleTime = video.currentTime;
 
     try {
-      analysisCtx.drawImage(
-        video,
-        0,
-        0,
-        analysisCanvas.width,
-        analysisCanvas.height
-      );
-
-      const sampleTime = video.currentTime;
-
       if (workerReady && poseWorker) {
         workerFramePending = true;
 
-        const bitmap = await createImageBitmap(analysisCanvas);
+        const bitmap = await createAnalysisBitmap();
 
         if (
           video.paused ||
@@ -906,11 +929,18 @@ window.testPoseOnVideo = async function() {
       }
 
       // Fallback runs on the main thread.
-      // Limit it to the available animation frame rate.
       if (workerFailed && fallbackReady) {
         if (now - lastDetectionTime < 1000 / 60) return;
 
         lastDetectionTime = now;
+
+        analysisCtx.drawImage(
+          video,
+          0,
+          0,
+          analysisCanvas.width,
+          analysisCanvas.height
+        );
 
         const start = performance.now();
 
