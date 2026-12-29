@@ -34,6 +34,64 @@
     .match-option:active {
       background: #173b25;
     }
+
+    .match-settings {
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      margin-top: 25px;
+    }
+
+    .match-setting-box {
+      padding: 18px;
+      border: 1.5px solid #20d968;
+      border-radius: 15px;
+      background: #101c14;
+      color: white;
+    }
+
+    .match-setting-box h3 {
+      margin-top: 0;
+      color: white;
+    }
+
+    .match-setting-box label {
+      display: block;
+      margin-bottom: 8px;
+      color: white;
+      font-weight: 600;
+    }
+
+    .match-setting-box input,
+    .match-setting-box select {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px;
+      border: 1px solid #20d968;
+      border-radius: 9px;
+      background: #07100b;
+      color: white;
+      font-size: 16px;
+      margin-bottom: 12px;
+    }
+
+    .premium-note {
+      color: #20d968;
+      font-size: 13px;
+      margin-bottom: 0;
+    }
+
+    .start-match-button {
+      width: 100%;
+      padding: 17px;
+      border: 2px solid #20d968;
+      border-radius: 14px;
+      background: #20d968;
+      color: #07100b;
+      font-size: 17px;
+      font-weight: bold;
+      cursor: pointer;
+    }
   </style>
 </head>
 <body>
@@ -187,7 +245,82 @@
   <section id="match-friend" hidden>
     <button class="back" onclick="showPage('match')">← Back</button>
     <h2>Play Against a Friend</h2>
-    <p>Set up a match against a friend.</p>
+    <p>Set up your match.</p>
+
+    <div class="match-settings">
+
+      <div class="match-setting-box">
+        <h3>Players</h3>
+
+        <label for="player1Name">Player 1</label>
+        <input
+          type="text"
+          id="player1Name"
+          value="Player 1"
+          maxlength="20"
+          placeholder="Enter player 1 name"
+        >
+
+        <label for="player2Name">Player 2</label>
+        <input
+          type="text"
+          id="player2Name"
+          value="Player 2"
+          maxlength="20"
+          placeholder="Enter player 2 name"
+        >
+      </div>
+
+      <div class="match-setting-box">
+        <h3>Match format</h3>
+
+        <label for="bestOfLegs">Best of X Legs</label>
+        <select id="bestOfLegs">
+          <option value="1">1 Leg</option>
+          <option value="3" selected>3 Legs</option>
+          <option value="5">5 Legs</option>
+          <option value="7">7 Legs</option>
+          <option value="9">9 Legs</option>
+        </select>
+
+        <label for="bestOfSets">Best of X Sets</label>
+        <select id="bestOfSets">
+          <option value="1">1 Set</option>
+          <option value="3" selected>3 Sets</option>
+          <option value="5">5 Sets</option>
+          <option value="7">7 Sets</option>
+          <option value="9">9 Sets</option>
+        </select>
+      </div>
+
+      <div class="match-setting-box">
+        <h3>Game mode</h3>
+
+        <label for="gameMode">Starting score</label>
+        <select id="gameMode" disabled>
+          <option value="501" selected>501</option>
+        </select>
+
+        <p class="premium-note">
+          ★ Premium required to unlock other starting scores.
+        </p>
+      </div>
+
+      <button
+        class="start-match-button"
+        onclick="showPage('match-game')"
+      >
+        Start Match
+      </button>
+
+    </div>
+  </section>
+
+  <section id="match-game" hidden>
+    <button class="back" onclick="showPage('match-friend')">← Back</button>
+    <h2>Match</h2>
+    <p>Match setup is ready.</p>
+    <p>The 501 scoreboard and gameplay will be added next.</p>
   </section>
 
   <section id="match-online" hidden>
