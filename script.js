@@ -1,9 +1,18 @@
+// =====================================
+// THROWIT - MAIN JAVASCRIPT
+// =====================================
+
+console.log("THROWIT JAVASCRIPT LOADED");
+
+// =====================================
+// SAVED THROW CLIPS
+// =====================================
 
 let throwClips = {};
 
 try {
   throwClips = JSON.parse(localStorage.getItem("throwClips")) || {};
-} catch {
+} catch (error) {
   throwClips = {};
 }
 
@@ -11,21 +20,31 @@ let throwStart = null;
 let throwEnd = null;
 let currentClipUrl = null;
 
-// -------------------------
+// =====================================
 // PAGE NAVIGATION
-// -------------------------
+// =====================================
 
 window.showPage = function(page) {
-  ["home", "record", "professional", "saves", "exercises"]
-    .forEach(id => {
-      const section = document.getElementById(id);
-      if (section) section.hidden = id !== page;
-    });
-}
+  const pages = [
+    "home",
+    "record",
+    "professional",
+    "saves",
+    "exercises"
+  ];
 
-// -------------------------
+  pages.forEach(id => {
+    const section = document.getElementById(id);
+
+    if (section) {
+      section.hidden = id !== page;
+    }
+  });
+};
+
+// =====================================
 // VIDEO PREVIEW
-// -------------------------
+// =====================================
 
 function previewVideo(inputId, previewId) {
   const input = document.getElementById(inputId);
@@ -33,22 +52,27 @@ function previewVideo(inputId, previewId) {
 
   if (!input || !preview) return;
 
-  input.addEventListener("change", function () {
+  input.addEventListener("change", function() {
     if (!input.files || !input.files[0]) return;
+
+    if (preview.src) {
+      URL.revokeObjectURL(preview.src);
+    }
 
     preview.src = URL.createObjectURL(input.files[0]);
     preview.hidden = false;
+    preview.load();
   });
 }
 
 previewVideo("sideVideo", "sidePreview");
 previewVideo("frontVideo", "frontPreview");
 
-// -------------------------
+// =====================================
 // START ANALYSIS
-// -------------------------
+// =====================================
 
-function startAnalysis(type) {
+window.startAnalysis = function(type) {
   const side = document.getElementById("sideVideo");
   const front = document.getElementById("frontVideo");
   const message = document.getElementById("analysisMessage");
@@ -69,36 +93,49 @@ function startAnalysis(type) {
   }
 
   message.textContent = "Video ready for analysis!";
+};
+
+// =====================================
+// VIDEO FRAME READER
+// =====================================
+
+function waitForVideoMetadata(video) {
+  return new Promise((resolve, reject) => {
+    video.onloadedmetadata = () => resolve();
+
+    video.onerror = () => {
+      reject(new Error("Video could not load."));
+    };
+
+    video.load();
+  });
 }
 
-// -------------------------
-// WAIT FOR VIDEO FRAME
-// -------------------------
-
-function seekToFrame(video, time) {
+function seekVideo(video, time) {
   return new Promise((resolve, reject) => {
     const timeout = setTimeout(() => {
       video.removeEventListener("seeked", onSeeked);
-      reject(new Error("Could not read a video frame."));
+      reject(new Error("Frame reading timed out."));
     }, 7000);
 
     function onSeeked() {
       clearTimeout(timeout);
-      video.removeEventListener("seeked", onSeeked);
       resolve();
     }
 
-    video.addEventListener("seeked", onSeeked, { once: true });
+    video.addEventListener("seeked", onSeeked, {
+      once: true
+    });
+
     video.currentTime = time;
   });
 }
 
-// -------------------------
-// DETECT THROW MOVEMENTS
-// -------------------------
+// =====================================
+// FIND POSSIBLE THROW MOMENTS
+// =====================================
 
-
-async function detectThrows() {
+window.detectThrows = async function() {
   const message = document.getElementById("detectionMessage");
   const list = document.getElementById("throwList");
   const side = document.getElementById("sideVideo");
@@ -113,7 +150,7 @@ async function detectThrows() {
     return;
   }
 
-  message.textContent = "Preparing analysis...";
+  message.textContent = "Preparing video...";
   list.innerHTML = "";
 
   const video = document.createElement("video");
@@ -124,11 +161,7 @@ async function detectThrows() {
   video.preload = "auto";
 
   try {
-    await new Promise((resolve, reject) => {
-      video.onloadedmetadata = resolve;
-      video.onerror = () => reject(new Error("Video could not load."));
-      video.load();
-    });
+    await waitForVideoMetadata(video);
 
     const duration = video.duration;
 
@@ -144,11 +177,17 @@ async function detectThrows() {
       willReadFrequently: true
     });
 
-    if (!ctx) throw new Error("Canvas unavailable.");
+    if (!ctx) {
+      throw new Error("Canvas unavailable.");
+    }
 
-    const count = Math.min(40, Math.max(10, Math.floor(duration * 1.2)));
+    const count = Math.min(
+      40,
+      Math.max(10, Math.floor(duration * 1.2))
+    );
+
     const scores = [];
-    let previous = null;
+    let previousFrame = null;
 
     for (let i = 0; i < count; i++) {
       const time = Math.min(
@@ -156,23 +195,17 @@ async function detectThrows() {
         (i + 1) * duration / (count + 1)
       );
 
-      await new Promise((resolve, reject) => {
-        const timeout = setTimeout(
-          () => reject(new Error("Frame reading timed out.")),
-          7000
-        );
-
-        video.onseeked = () => {
-          clearTimeout(timeout);
-          resolve();
-        };
-
-        video.currentTime = time;
-      });
+      await seekVideo(video, time);
 
       ctx.drawImage(video, 0, 0, 32, 32);
 
-      const pixels = ctx.getImageData(0, 0, 32, 32).data;
+      const pixels = ctx.getImageData(
+        0,
+        0,
+        32,
+        32
+      ).data;
+
       const gray = [];
 
       for (let p = 0; p < pixels.length; p += 4) {
@@ -183,50 +216,56 @@ async function detectThrows() {
 
       let movement = 0;
 
-      if (previous) {
+      if (previousFrame) {
         for (let p = 0; p < gray.length; p++) {
-          movement += Math.abs(gray[p] - previous[p]);
+          movement += Math.abs(
+            gray[p] - previousFrame[p]
+          );
         }
 
         movement /= gray.length;
       }
 
-      scores.push({ time, movement });
-      previous = gray;
+      scores.push({
+        time,
+        movement
+      });
+
+      previousFrame = gray;
 
       message.textContent =
-        "Analyzing " + Math.round((i + 1) / count * 100) + "%";
+        "Analyzing " +
+        Math.round((i + 1) / count * 100) +
+        "%";
 
       await new Promise(resolve => setTimeout(resolve, 0));
     }
 
-   
-// Smooth movement scores safely.
-const smooth = [];
+    // Smooth movement scores.
+    const smooth = [];
 
-for (let i = 0; i < scores.length; i++) {
-  const previous = scores[Math.max(0, i - 1)];
-  const current = scores[i];
-  const next = scores[Math.min(scores.length - 1, i + 1)];
+    for (let i = 0; i < scores.length; i++) {
+      const previous = scores[Math.max(0, i - 1)];
+      const current = scores[i];
+      const next = scores[Math.min(scores.length - 1, i + 1)];
 
-  if (!previous || !current || !next) continue;
+      if (!previous || !current || !next) continue;
 
-  smooth.push({
-    time: current.time,
-    movement: (
-      previous.movement +
-      current.movement +
-      next.movement
-    ) / 3
-  });
-}
+      smooth.push({
+        time: current.time,
+        movement: (
+          previous.movement +
+          current.movement +
+          next.movement
+        ) / 3
+      });
+    }
 
-if (smooth.length < 3) {
-  throw new Error("Not enough frames for movement analysis.");
-}
+    if (smooth.length < 3) {
+      throw new Error("Not enough frames for analysis.");
+    }
 
-
-    // Find local peaks.
+    // Find local movement peaks.
     const peaks = [];
 
     for (let i = 1; i < smooth.length - 1; i++) {
@@ -242,25 +281,27 @@ if (smooth.length < 3) {
 
     const selected = [];
 
-    for (let i = 0; i < peaks.length; i++) {
-      const candidate = peaks[i];
-
-      if (selected.every(item =>
+    for (const candidate of peaks) {
+      const farEnough = selected.every(item =>
         Math.abs(item.time - candidate.time) >= 2
-      )) {
+      );
+
+      if (farEnough) {
         selected.push(candidate);
       }
 
       if (selected.length === 3) break;
     }
 
-    // Fallback: choose spaced moments if there are too few peaks.
+    // Fallback if fewer than three peaks were found.
     if (selected.length < 3) {
-      for (let i = 0; i < smooth.length; i++) {
-        if (selected.every(item =>
-          Math.abs(item.time - smooth[i].time) >= 2
-        )) {
-          selected.push(smooth[i]);
+      for (const candidate of smooth) {
+        const farEnough = selected.every(item =>
+          Math.abs(item.time - candidate.time) >= 2
+        );
+
+        if (farEnough) {
+          selected.push(candidate);
         }
 
         if (selected.length === 3) break;
@@ -268,6 +309,11 @@ if (smooth.length < 3) {
     }
 
     selected.sort((a, b) => a.time - b.time);
+
+    if (selected.length === 0) {
+      throw new Error("No possible moments found.");
+    }
+
     throwClips = {};
 
     selected.forEach((moment, index) => {
@@ -279,6 +325,7 @@ if (smooth.length < 3) {
       };
 
       const button = document.createElement("button");
+
       button.type = "button";
       button.textContent = "Throw " + number + " – Review";
       button.onclick = () => openThrow(number);
@@ -286,22 +333,32 @@ if (smooth.length < 3) {
       list.appendChild(button);
     });
 
-    localStorage.setItem("throwClips", JSON.stringify(throwClips));
+    localStorage.setItem(
+      "throwClips",
+      JSON.stringify(throwClips)
+    );
 
     message.textContent =
-      "Found " + selected.length + " possible moments. Review below.";
+      "Found " + selected.length +
+      " possible moments. Review below.";
 
   } catch (error) {
     console.error("ThrowIt error:", error);
+
     message.textContent =
-      "Analysis error: " + (error.message || String(error));
+      "Analysis error: " +
+      (error.message || String(error));
+
   } finally {
     URL.revokeObjectURL(url);
   }
-}
+};
 
+// =====================================
+// OPEN THROW CLIP
+// =====================================
 
-function openThrow(number) {
+window.openThrow = function(number) {
   const player = document.getElementById("throwPlayer");
   const title = document.getElementById("throwTitle");
   const clip = document.getElementById("throwClip");
@@ -312,6 +369,10 @@ function openThrow(number) {
   const file = side.files[0] || front.files[0];
 
   if (!file || !player || !title || !clip) return;
+
+  const saved = throwClips[number];
+
+  if (!saved) return;
 
   if (currentClipUrl) {
     URL.revokeObjectURL(currentClipUrl);
@@ -325,14 +386,10 @@ function openThrow(number) {
   clip.src = currentClipUrl;
   clip.load();
 
-  clip.onloadedmetadata = function () {
-    const saved = throwClips[number];
-
-    if (!saved) return;
-
+  clip.onloadedmetadata = function() {
     clip.currentTime = saved.start;
 
-    clip.ontimeupdate = function () {
+    clip.ontimeupdate = function() {
       if (clip.currentTime >= saved.end) {
         clip.pause();
         clip.currentTime = saved.end;
@@ -344,13 +401,30 @@ function openThrow(number) {
   player.scrollIntoView({
     behavior: "smooth"
   });
-}
+};
 
-// -------------------------
-// ADJUST CLIP START AND END
-// -------------------------
+// =====================================
+// CLOSE THROW PLAYER
+// =====================================
 
-function setThrowStart() {
+window.closeThrowPlayer = function() {
+  const player = document.getElementById("throwPlayer");
+  const clip = document.getElementById("throwClip");
+
+  if (clip) {
+    clip.pause();
+  }
+
+  if (player) {
+    player.hidden = true;
+  }
+};
+
+// =====================================
+// SET THROW START
+// =====================================
+
+window.setThrowStart = function() {
   const clip = document.getElementById("throwClip");
   const message = document.getElementById("clipMessage");
 
@@ -360,9 +434,13 @@ function setThrowStart() {
 
   message.textContent =
     "Start set at " + throwStart.toFixed(2) + " seconds.";
-}
+};
 
-function setThrowEnd() {
+// =====================================
+// SET THROW END
+// =====================================
+
+window.setThrowEnd = function() {
   const clip = document.getElementById("throwClip");
   const message = document.getElementById("clipMessage");
 
@@ -372,13 +450,13 @@ function setThrowEnd() {
 
   message.textContent =
     "End set at " + throwEnd.toFixed(2) + " seconds.";
-}
+};
 
-// -------------------------
-// SAVE CLIP
-// -------------------------
+// =====================================
+// SAVE THROW CLIP
+// =====================================
 
-function saveThrowClip() {
+window.saveThrowClip = function() {
   const title = document.getElementById("throwTitle");
   const message = document.getElementById("clipMessage");
 
@@ -418,8 +496,12 @@ function saveThrowClip() {
 
   throwStart = null;
   throwEnd = null;
-}
-console.log("THROWIT JAVASCRIPT LOADED");
+};
+
+// =====================================
+// MEDIAPIPE POSE ENGINE
+// =====================================
+
 async function checkPoseEngine() {
   await window.ThrowItPoseReady;
 
@@ -429,31 +511,39 @@ async function checkPoseEngine() {
   );
 }
 
-checkPoseEngine();
 async function testPoseModel() {
   await window.ThrowItPoseReady;
+
   try {
     console.log("Loading MediaPipe model...");
 
-    const vision = await window.ThrowItPose.FilesetResolver.forVisionTasks(
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-    );
+    const vision =
+      await window.ThrowItPose.FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      );
 
     const poseLandmarker =
-      await window.ThrowItPose.PoseLandmarker.createFromOptions(vision, {
-        baseOptions: {
-          modelAssetPath:
-            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-          delegate: "CPU"
-        },
-        runningMode: "VIDEO",
-        numPoses: 1
-      });
+      await window.ThrowItPose.PoseLandmarker.createFromOptions(
+        vision,
+        {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+            delegate: "CPU"
+          },
+          runningMode: "VIDEO",
+          numPoses: 1
+        }
+      );
 
     window.throwItPoseLandmarker = poseLandmarker;
+
     console.log("SUCCESS: Pose model loaded!");
 
   } catch (error) {
     console.error("POSE MODEL ERROR:", error);
   }
 }
+
+checkPoseEngine();
+testPoseModel();
