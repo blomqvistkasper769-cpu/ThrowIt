@@ -87,11 +87,23 @@ window.start501Match = function() {
     !gameOutInput
   ) {
     console.error("Match settings are missing.");
+    alert("Some match settings are missing. Please check the setup page.");
     return;
   }
 
   const player1Name = player1Input.value.trim() || "Player 1";
   const player2Name = player2Input.value.trim() || "Player 2";
+
+  const bestOfLegs = Number(legsInput.value);
+  const bestOfSets = Number(setsInput.value);
+
+  if (
+    ![1, 3, 5, 7, 9].includes(bestOfLegs) ||
+    ![1, 3, 5, 7, 9].includes(bestOfSets)
+  ) {
+    alert("Please select valid legs and sets.");
+    return;
+  }
 
   matchState = {
     players: [
@@ -112,11 +124,12 @@ window.start501Match = function() {
     ],
 
     currentPlayer: 0,
+    firstPlayer: 0,
     legNumber: 1,
     setNumber: 1,
 
-    bestOfLegs: Number(legsInput.value),
-    bestOfSets: Number(setsInput.value),
+    bestOfLegs,
+    bestOfSets,
 
     gameIn: gameInInput.value,
     gameOut: gameOutInput.value,
@@ -137,14 +150,21 @@ window.start501Match = function() {
 
   const finishBox = document.getElementById("matchFinishBox");
   const entryArea = document.getElementById("matchEntryArea");
+  const totalInput = document.getElementById("totalScoreInput");
 
   if (finishBox) finishBox.hidden = true;
   if (entryArea) entryArea.hidden = false;
-
-  setMatchMessage("Match started. " + player1Name + " throws first.");
-
-  const totalInput = document.getElementById("totalScoreInput");
   if (totalInput) totalInput.value = "";
+
+  setMatchMessage(
+    "Match started. " + player1Name + " throws first."
+  );
+
+  const status = document.getElementById("matchDartStatus");
+
+  if (status) {
+    status.textContent = "Choose your first dart.";
+  }
 
   window.showPage("match-game");
 };
@@ -221,6 +241,8 @@ function setMatchMessage(message) {
 // =====================================
 
 window.setMatchEntryMode = function(mode) {
+  if (mode !== "total" && mode !== "darts") return;
+
   matchEntryMode = mode;
 
   const totalPanel = document.getElementById("totalScorePanel");
@@ -268,17 +290,18 @@ window.submitTotalScore = function() {
 
   const newScore = player.remaining - score;
 
-  if (newScore === 0 && matchState.gameOut === "double") {
-    setMatchMessage("Use Individual Darts to finish on a double.");
-    return;
-  }
-
   if (
     newScore < 0 ||
     newScore === 1 ||
     (newScore === 0 && matchState.gameOut === "double")
   ) {
-    finishTurn(score, true, "BUST! Score returned to the start of the turn.");
+    finishTurn(0, true, "BUST! Score returned to the start of the turn.");
+    input.value = "";
+    return;
+  }
+
+  if (newScore === 0) {
+    finishLeg(matchState.currentPlayer);
     input.value = "";
     return;
   }
@@ -312,7 +335,6 @@ window.setMatchMultiplier = function(multiplier) {
 
 window.addMatchDart = function(number) {
   if (!matchState || matchState.finished) return;
-
   if (currentDarts.length >= 3) return;
 
   if (
@@ -328,24 +350,48 @@ window.addMatchDart = function(number) {
     return;
   }
 
-  if (number === 0) {
-    currentDarts.push({
-      number: 0,
-      multiplier: 1,
-      score: 0,
-      isDouble: false
-    });
-  } else {
-    currentDarts.push({
-      number,
-      multiplier: selectedMultiplier,
-      score: number * selectedMultiplier,
-      isDouble: selectedMultiplier === 2
-    });
-  }
+  const dart = {
+    number,
+    multiplier: number === 0 ? 1 : selectedMultiplier,
+    score: number === 0 ? 0 : number * selectedMultiplier,
+    isDouble: number !== 0 && selectedMultiplier === 2
+  };
 
+  currentDarts.push(dart);
+  selectedMultiplier = 1;
+
+  updateMultiplierButtons();
   updateMatchDartSlots();
+  updateDartStatus();
 
+  // Automatically submit after the third dart.
+  if (currentDarts.length === 3) {
+    submitIndividualTurn();
+  } else {
+    checkCurrentDartBust();
+  }
+};
+
+// =====================================
+// UPDATE MULTIPLIER BUTTONS
+// =====================================
+
+function updateMultiplierButtons() {
+  document.getElementById("multiplierSingle")
+    ?.classList.toggle("active", selectedMultiplier === 1);
+
+  document.getElementById("multiplierDouble")
+    ?.classList.toggle("active", selectedMultiplier === 2);
+
+  document.getElementById("multiplierTriple")
+    ?.classList.toggle("active", selectedMultiplier === 3);
+}
+
+// =====================================
+// UPDATE DART STATUS
+// =====================================
+
+function updateDartStatus() {
   const total = currentDarts.reduce(
     (sum, dart) => sum + dart.score,
     0
@@ -358,11 +404,49 @@ window.addMatchDart = function(number) {
       "Turn score: " + total +
       " · Darts: " + currentDarts.length + "/3";
   }
+}
 
-  if (currentDarts.length === 3) {
-    submitIndividualTurn();
+// =====================================
+// CHECK CURRENT DARTS FOR BUST
+// =====================================
+
+function checkCurrentDartBust() {
+  if (!matchState || currentDarts.length === 0) return;
+
+  const player = matchState.players[matchState.currentPlayer];
+
+  let score = 0;
+  let hasStarted = player.hasStarted;
+
+  for (const dart of currentDarts) {
+    if (!hasStarted) {
+      if (dart.isDouble) {
+        hasStarted = true;
+        score += dart.score;
+      }
+    } else {
+      score += dart.score;
+    }
   }
-};
+
+  const remaining = player.remaining - score;
+
+  if (
+    remaining < 0 ||
+    remaining === 1 ||
+    (
+      remaining === 0 &&
+      matchState.gameOut === "double" &&
+      !currentDarts[currentDarts.length - 1].isDouble
+    )
+  ) {
+    setMatchMessage("BUST! Finish the turn to return to your starting score.");
+  } else if (remaining === 0) {
+    setMatchMessage("Checkout! Finish the turn to confirm the leg.");
+  } else {
+    setMatchMessage("");
+  }
+}
 
 // =====================================
 // UPDATE DART SLOTS
@@ -414,20 +498,11 @@ window.undoMatchDart = function() {
 
   currentDarts.pop();
 
+  selectedMultiplier = 1;
+
+  updateMultiplierButtons();
   updateMatchDartSlots();
-
-  const total = currentDarts.reduce(
-    (sum, dart) => sum + dart.score,
-    0
-  );
-
-  const status = document.getElementById("matchDartStatus");
-
-  if (status) {
-    status.textContent =
-      "Turn score: " + total +
-      " · Darts: " + currentDarts.length + "/3";
-  }
+  updateDartStatus();
 
   setMatchMessage("Last dart removed.");
 };
@@ -438,7 +513,9 @@ window.undoMatchDart = function() {
 
 window.clearMatchDarts = function() {
   currentDarts = [];
+  selectedMultiplier = 1;
 
+  updateMultiplierButtons();
   updateMatchDartSlots();
 
   const status = document.getElementById("matchDartStatus");
@@ -451,50 +528,58 @@ window.clearMatchDarts = function() {
 };
 
 // =====================================
+// FINISH CURRENT TURN EARLY
+// =====================================
+
+window.finishMatchTurn = function() {
+  if (!matchState || matchState.finished) return;
+
+  if (currentDarts.length === 0) {
+    setMatchMessage("Enter at least one dart first.");
+    return;
+  }
+
+  submitIndividualTurn();
+};
+
+// =====================================
 // SUBMIT INDIVIDUAL TURN
 // =====================================
 
 function submitIndividualTurn() {
-  if (!matchState || currentDarts.length !== 3) return;
+  if (!matchState || currentDarts.length === 0) return;
 
   const player = matchState.players[matchState.currentPlayer];
 
   let score = 0;
   let hasStarted = player.hasStarted;
-  let lastScoringDart = null;
 
   for (const dart of currentDarts) {
     if (!hasStarted) {
       if (dart.isDouble) {
         hasStarted = true;
-        lastScoringDart = dart;
         score += dart.score;
       }
     } else {
       score += dart.score;
-
-      if (dart.score > 0) {
-        lastScoringDart = dart;
-      }
     }
   }
 
   const newScore = player.remaining - score;
+  const lastDart = currentDarts[currentDarts.length - 1];
 
-  const checkoutIsDouble =
-    lastScoringDart !== null &&
-    lastScoringDart.isDouble;
-
-  if (
+  const bust =
     newScore < 0 ||
     newScore === 1 ||
     (
       newScore === 0 &&
       matchState.gameOut === "double" &&
-      !checkoutIsDouble
-    )
-  ) {
+      !lastDart.isDouble
+    );
+
+  if (bust) {
     currentDarts = [];
+    selectedMultiplier = 1;
     updateMatchDartSlots();
 
     finishTurn(
@@ -510,6 +595,7 @@ function submitIndividualTurn() {
 
   if (newScore === 0) {
     currentDarts = [];
+    selectedMultiplier = 1;
     updateMatchDartSlots();
 
     finishLeg(matchState.currentPlayer);
@@ -517,8 +603,10 @@ function submitIndividualTurn() {
   }
 
   currentDarts = [];
+  selectedMultiplier = 1;
 
   updateMatchDartSlots();
+  updateMultiplierButtons();
 
   finishTurn(score, false, "Scored " + score + ".");
 }
@@ -541,8 +629,6 @@ function finishTurn(score, isBust, message) {
     playerIndex,
     oldRemaining,
     oldHasStarted,
-    score,
-    isBust,
     previousPlayer: playerIndex
   });
 
@@ -553,6 +639,7 @@ function finishTurn(score, isBust, message) {
   }
 
   currentDarts = [];
+  selectedMultiplier = 1;
 
   matchState.currentPlayer = 1 - playerIndex;
 
@@ -561,6 +648,7 @@ function finishTurn(score, isBust, message) {
 
   updateMatchDisplay();
   updateMatchDartSlots();
+  updateMultiplierButtons();
 
   const status = document.getElementById("matchDartStatus");
 
@@ -586,7 +674,10 @@ function finishLeg(winnerIndex) {
   matchState.history.push({
     type: "leg",
     winnerIndex,
-    previousPlayer: matchState.currentPlayer
+    previousPlayer: matchState.currentPlayer,
+    previousFirstPlayer: matchState.firstPlayer,
+    previousLegNumber: matchState.legNumber,
+    previousSetNumber: matchState.setNumber
   });
 
   winner.legs++;
@@ -614,6 +705,9 @@ function finishLeg(winnerIndex) {
 
   matchState.legNumber++;
 
+  // The starting player alternates every leg.
+  matchState.firstPlayer = 1 - matchState.firstPlayer;
+
   resetLeg();
 
   updateMatchDisplay();
@@ -633,13 +727,21 @@ function resetLeg() {
     player.hasStarted = matchState.gameIn === "single";
   });
 
-  matchState.currentPlayer = 1;
+  matchState.currentPlayer = matchState.firstPlayer;
   matchState.turnStartScore =
-    matchState.players[1].remaining;
+    matchState.players[matchState.currentPlayer].remaining;
 
   currentDarts = [];
+  selectedMultiplier = 1;
 
   updateMatchDartSlots();
+  updateMultiplierButtons();
+
+  const status = document.getElementById("matchDartStatus");
+
+  if (status) {
+    status.textContent = "Choose your first dart.";
+  }
 }
 
 // =====================================
@@ -699,9 +801,11 @@ window.undoMatchTurn = function() {
     matchState.turnStartScore = last.oldRemaining;
 
     currentDarts = [];
+    selectedMultiplier = 1;
 
     updateMatchDisplay();
     updateMatchDartSlots();
+    updateMultiplierButtons();
 
     setMatchMessage("Last turn undone.");
     return;
@@ -714,11 +818,16 @@ window.undoMatchTurn = function() {
       winner.legs--;
     }
 
-    if (winner.sets > 0 && winner.legs === 0) {
+    if (
+      winner.sets > 0 &&
+      winner.legs === 0
+    ) {
       winner.sets--;
     }
 
-    matchState.legNumber = Math.max(1, matchState.legNumber - 1);
+    matchState.legNumber = last.previousLegNumber;
+    matchState.setNumber = last.previousSetNumber;
+    matchState.firstPlayer = last.previousFirstPlayer;
     matchState.currentPlayer = last.previousPlayer;
 
     matchState.players.forEach(player => {
@@ -729,7 +838,12 @@ window.undoMatchTurn = function() {
     matchState.turnStartScore =
       matchState.players[matchState.currentPlayer].remaining;
 
+    currentDarts = [];
+    selectedMultiplier = 1;
+
     updateMatchDisplay();
+    updateMatchDartSlots();
+    updateMultiplierButtons();
 
     setMatchMessage("Last leg result undone.");
   }
