@@ -456,7 +456,7 @@ function failWorker(reason) {
 function initializeThrowItWorker() {
   try {
     // Classic Worker: MediaPipe 0.10.14 uses importScripts internally.
-    poseWorker = new Worker("./pose-worker.js");
+    poseWorker = new Worker("./pose-worker.js?v=20261229");
 
     poseWorker.onmessage = function(event) {
       const data = event.data;
