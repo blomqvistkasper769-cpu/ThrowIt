@@ -431,14 +431,32 @@ let fallbackLoading = false;
 let lastDetectionTime = 0;
 
 // =====================================
+// WORKER FAILURE HANDLER
+// =====================================
+
+function failWorker(reason) {
+  console.error("ThrowIt worker failed:", reason);
+
+  workerFailed = true;
+  workerReady = false;
+  workerFramePending = false;
+
+  if (poseWorker) {
+    poseWorker.terminate();
+    poseWorker = null;
+  }
+
+  initializeFallbackAI();
+}
+
+// =====================================
 // WORKER INITIALIZATION
 // =====================================
 
 function initializeThrowItWorker() {
   try {
-    poseWorker = new Worker("./pose-worker.js", {
-      type: "module"
-    });
+    // Classic Worker: MediaPipe 0.10.14 uses importScripts internally.
+    poseWorker = new Worker("./pose-worker.js");
 
     poseWorker.onmessage = function(event) {
       const data = event.data;
@@ -467,34 +485,18 @@ function initializeThrowItWorker() {
       }
 
       if (data.type === "error") {
-        console.error("ThrowIt worker error:", data.message);
-
-        if (!workerReady) {
-          workerFailed = true;
-          initializeFallbackAI();
-        }
-
-        workerFramePending = false;
+        failWorker(data.message || "Unknown worker error");
       }
     };
 
     poseWorker.onerror = function(error) {
-      console.error("Worker could not run:", error);
-
-      workerFailed = true;
-      workerReady = false;
-      workerFramePending = false;
-
-      initializeFallbackAI();
+      failWorker(error.message || "Worker could not run");
     };
 
     poseWorker.postMessage({ type: "init" });
 
   } catch (error) {
-    console.error("Worker creation failed:", error);
-
-    workerFailed = true;
-    initializeFallbackAI();
+    failWorker(error);
   }
 }
 
@@ -551,7 +553,7 @@ async function initializeFallbackAI() {
 // =====================================
 
 function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
-  if (!rawLandmarks) return;
+  if (!rawLandmarks || !Number.isFinite(sampleTime)) return;
 
   const newLandmarks = rawLandmarks.map(point => ({
     ...point
@@ -559,7 +561,7 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
 
   if (previousRawLandmarks && previousSampleTime !== null) {
     const interval = sampleTime - previousSampleTime;
-    const delay = (analysisTime / 1000);
+    const delay = analysisTime / 1000;
 
     if (interval > 0.001) {
       const prediction = Math.min(
@@ -633,9 +635,14 @@ window.testPoseOnVideo = async function() {
   }
 
   try {
-    const bitmap = await createImageBitmap(video);
-
     if (workerReady && poseWorker) {
+      const bitmap = await createImageBitmap(video);
+
+      if (!workerReady || !poseWorker) {
+        bitmap.close();
+        return;
+      }
+
       poseWorker.postMessage({
         type: "frame",
         bitmap,
@@ -808,7 +815,12 @@ window.testPoseOnVideo = async function() {
 
         const bitmap = await createImageBitmap(analysisCanvas);
 
-        if (video.paused || video.ended) {
+        if (
+          video.paused ||
+          video.ended ||
+          !workerReady ||
+          !poseWorker
+        ) {
           bitmap.close();
           workerFramePending = false;
           return;
