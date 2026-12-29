@@ -854,32 +854,24 @@ window.testPoseOnVideo = async function() {
   // CREATE A SCALED BITMAP DIRECTLY
   // =====================================
 
-  async function createAnalysisBitmap() {
-    const width = analysisCanvas.width;
-    const height = analysisCanvas.height;
 
-    // Preferred method: create the scaled bitmap directly
-    // from the video, avoiding an extra canvas copy.
-    try {
-      return await createImageBitmap(video, {
-        resizeWidth: width,
-        resizeHeight: height,
-        resizeQuality: "low"
-      });
+async function createAnalysisBitmap() {
+  const width = analysisCanvas.width;
+  const height = analysisCanvas.height;
 
-    } catch (error) {
-      // Compatibility fallback for browsers that do not
-      // support resizing directly from a video element.
-      analysisCtx.drawImage(
-        video,
-        0,
-        0,
-        width,
-        height
-      );
+  // Scale the video frame to 256px using canvas.
+  analysisCtx.drawImage(
+    video,
+    0,
+    0,
+    width,
+    height
+  );
 
-      return await createImageBitmap(analysisCanvas);
-    }
+  // Transfer the scaled image to the worker.
+  return await createImageBitmap(analysisCanvas);
+}
+
   }
 
   // =====================================
