@@ -10,7 +10,6 @@ console.log("THROWIT JAVASCRIPT LOADED");
 // =====================================
 
 let throwClips = {};
-
 try {
   throwClips = JSON.parse(localStorage.getItem("throwClips")) || {};
 } catch (error) {
@@ -30,22 +29,41 @@ let throwItAIFPS = 0;
 let throwItAverageAI = 0;
 
 // =====================================
+// DARTBOTS
+// =====================================
+
+const dartbots = [
+  { name: "James", average: 35, face: "🙂" },
+  { name: "Oliver", average: 40, face: "😎" },
+  { name: "Charlie", average: 45, face: "🤠" },
+  { name: "Harry", average: 50, face: "😄" },
+  { name: "Jack", average: 55, face: "🥸" },
+  { name: "George", average: 60, face: "😏" },
+  { name: "Thomas", average: 65, face: "🤓" },
+  { name: "William", average: 70, face: "😃" },
+  { name: "Henry", average: 75, face: "🧐" },
+  { name: "Lucas", average: 80, face: "😎" },
+  { name: "Alexander", average: 85, face: "🤩" },
+  { name: "Daniel", average: 90, face: "😈" },
+  { name: "Benjamin", average: 95, face: "👨" },
+  { name: "Max", average: 100, face: "🧔" }
+];
+
+let selectedDartbot = null;
+let matchType = "friend";
+let bullupState = null;
+let botTurnRunning = false;
+let botTurnToken = 0;
+
+// =====================================
 // PAGE NAVIGATION
 // =====================================
 
 window.showPage = function(page) {
   const pages = [
-    "home",
-    "record",
-    "professional",
-    "saves",
-    "exercises",
-    "match",
-    "match-friend",
-    "match-online",
-    "match-dartbot",
-    "match-game",
-    "match-statistics"
+    "home", "record", "professional", "saves", "exercises",
+    "match", "match-friend", "match-dartbot",
+    "match-bullup", "match-game", "match-statistics"
   ];
 
   pages.forEach(id => {
@@ -57,6 +75,56 @@ window.showPage = function(page) {
 };
 
 // =====================================
+// DARTBOT SELECTION
+// =====================================
+
+function createDartbotSelection() {
+  const grid = document.getElementById("dartbotGrid");
+  if (!grid) return;
+
+  grid.innerHTML = "";
+
+  dartbots.forEach((bot, index) => {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "dartbot-tile";
+    button.innerHTML = `
+      <span class="bot-avatar">${bot.face}</span>
+      <span>
+        <span class="bot-name">${bot.name}</span>
+        <span class="bot-average">${bot.average} Average</span>
+      </span>
+    `;
+
+    button.onclick = () => chooseDartbot(index);
+    grid.appendChild(button);
+  });
+}
+
+function chooseDartbot(index) {
+  selectedDartbot = dartbots[index];
+  if (!selectedDartbot) return;
+
+  document.getElementById("dartbotChoosePanel").hidden = true;
+  document.getElementById("dartbotSettingsPanel").hidden = false;
+
+  document.getElementById("botPlayer2Name").value =
+    selectedDartbot.name;
+
+  document.getElementById("dartbotSetupName").textContent =
+    selectedDartbot.name + " · " +
+    selectedDartbot.average + " Average";
+
+  document.getElementById("selectedBotLabel").textContent =
+    selectedDartbot.name + " selected";
+}
+
+window.backToDartbotChoice = function() {
+  document.getElementById("dartbotChoosePanel").hidden = false;
+  document.getElementById("dartbotSettingsPanel").hidden = true;
+};
+
+// =====================================
 // THROWIT CUSTOM POPUP
 // =====================================
 
@@ -64,315 +132,129 @@ function createThrowItModal() {
   if (document.getElementById("throwItModal")) return;
 
   const style = document.createElement("style");
-
   style.textContent = `
     #throwItModal {
-      position: fixed;
-      inset: 0;
-      z-index: 99999;
-      display: none;
-      align-items: center;
-      justify-content: center;
-      padding: 20px;
-      background: rgba(0, 0, 0, 0.82);
+      position:fixed;inset:0;z-index:99999;display:none;
+      align-items:center;justify-content:center;padding:20px;
+      background:rgba(0,0,0,.82)
     }
-
-    #throwItModal.visible {
-      display: flex;
+    #throwItModal.visible{display:flex}
+    .throwit-modal-box{
+      width:100%;max-width:380px;padding:25px;
+      border:2px solid #20d968;border-radius:18px;
+      background:#101b14;color:#f4fff8;text-align:center;
+      animation:throwItModalIn .18s ease-out
     }
-
-    .throwit-modal-box {
-      width: 100%;
-      max-width: 380px;
-      padding: 25px;
-      border: 2px solid #20d968;
-      border-radius: 18px;
-      background: #101b14;
-      color: #f4fff8;
-      box-shadow: 0 0 35px rgba(32, 217, 104, 0.15);
-      text-align: center;
-      animation: throwItModalIn 0.18s ease-out;
+    @keyframes throwItModalIn{
+      from{opacity:0;transform:scale(.94)}
+      to{opacity:1;transform:scale(1)}
     }
-
-    @keyframes throwItModalIn {
-      from {
-        opacity: 0;
-        transform: scale(0.94);
-      }
-      to {
-        opacity: 1;
-        transform: scale(1);
-      }
+    .throwit-modal-box h2{margin:0 0 12px;color:#8cff65;font-size:25px}
+    .throwit-modal-box p{color:#b7c8bb;line-height:1.5;margin-bottom:20px}
+    .throwit-modal-buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:15px}
+    .throwit-modal-buttons.two{grid-template-columns:1fr 1fr}
+    .throwit-modal-button{
+      padding:14px 8px;border:1px solid #20d968;border-radius:10px;
+      background:#07100b;color:white;font-size:16px;font-weight:bold;cursor:pointer
     }
-
-    .throwit-modal-box h2 {
-      margin: 0 0 12px;
-      color: #8cff65;
-      font-size: 25px;
+    .throwit-modal-button.primary{background:#20d968;color:#07100b}
+    .throwit-modal-button.danger{border-color:#a34a4a;background:#251010;color:#ffbaba}
+    .throwit-modal-select{
+      width:100%;padding:14px;margin:5px 0 18px;border:1px solid #20d968;
+      border-radius:10px;background:#07100b;color:white;font-size:17px
     }
-
-    .throwit-modal-box p {
-      color: #b7c8bb;
-      line-height: 1.5;
-      margin-bottom: 20px;
+    .throwit-modal-label{display:block;margin-bottom:8px;color:white;text-align:left;font-weight:bold}
+    .throwit-modal-question{margin:12px 0;color:white;text-align:left;font-weight:bold}
+    .throwit-modal-choice{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:15px}
+    .throwit-modal-choice button{
+      padding:13px;border:1px solid #20d968;border-radius:10px;
+      background:#07100b;color:white;font-weight:bold;cursor:pointer
     }
-
-    .throwit-modal-buttons {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 9px;
-      margin-top: 15px;
-    }
-
-    .throwit-modal-buttons.two {
-      grid-template-columns: 1fr 1fr;
-    }
-
-    .throwit-modal-button {
-      padding: 14px 8px;
-      border: 1px solid #20d968;
-      border-radius: 10px;
-      background: #07100b;
-      color: white;
-      font-size: 16px;
-      font-weight: bold;
-      cursor: pointer;
-    }
-
-    .throwit-modal-button.primary {
-      background: #20d968;
-      color: #07100b;
-    }
-
-    .throwit-modal-button.danger {
-      border-color: #a34a4a;
-      background: #251010;
-      color: #ffbaba;
-    }
-
-    .throwit-modal-button:active {
-      transform: scale(0.97);
-    }
-
-    .throwit-modal-select {
-      width: 100%;
-      padding: 14px;
-      margin: 5px 0 18px;
-      border: 1px solid #20d968;
-      border-radius: 10px;
-      background: #07100b;
-      color: white;
-      font-size: 17px;
-    }
-
-    .throwit-modal-label {
-      display: block;
-      margin-bottom: 8px;
-      color: white;
-      text-align: left;
-      font-weight: bold;
-    }
-
-    .throwit-modal-question {
-      margin: 12px 0;
-      color: white;
-      text-align: left;
-      font-weight: bold;
-    }
-
-    .throwit-modal-choice {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 9px;
-      margin-bottom: 15px;
-    }
-
-    .throwit-modal-choice button {
-      padding: 13px;
-      border: 1px solid #20d968;
-      border-radius: 10px;
-      background: #07100b;
-      color: white;
-      font-weight: bold;
-      cursor: pointer;
-    }
-
-    .throwit-modal-choice button.selected {
-      background: #20d968;
-      color: #07100b;
-    }
-
-    .throwit-modal-error {
-      min-height: 20px;
-      color: #ff8585;
-      font-size: 13px;
-      margin-bottom: 10px;
-    }
-
-    /* LIVE MATCH AVERAGES */
-
-    #throwItLiveAverages {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-      margin: 15px 0;
-    }
-
-    .throwit-live-average {
-      padding: 15px 10px;
-      border: 1px solid #263a2d;
-      border-radius: 12px;
-      background: #111b15;
-      text-align: center;
-    }
-
-    .throwit-live-average.active {
-      border-color: #20d968;
-      box-shadow: 0 0 12px rgba(32, 217, 104, 0.12);
-    }
-
-    .throwit-live-average-name {
-      display: block;
-      margin-bottom: 7px;
-      color: #a7b5aa;
-      font-size: 13px;
-      overflow-wrap: anywhere;
-    }
-
-    .throwit-live-average-value {
-      display: block;
-      color: #8cff65;
-      font-size: 25px;
-      font-weight: bold;
-    }
-
-    .throwit-live-average-label {
-      display: block;
-      margin-top: 4px;
-      color: #9aa99e;
-      font-size: 11px;
-      letter-spacing: 1px;
-    }
-
-    @media(max-width: 380px) {
-      #throwItLiveAverages {
-        gap: 7px;
-      }
-
-      .throwit-live-average {
-        padding: 12px 5px;
-      }
-
-      .throwit-live-average-value {
-        font-size: 21px;
-      }
+    .throwit-modal-choice button.selected{background:#20d968;color:#07100b}
+    .throwit-modal-error{min-height:20px;color:#ff8585;font-size:13px;margin-bottom:10px}
+    #throwItLiveAverages{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}
+    .throwit-live-average{padding:15px 10px;border:1px solid #263a2d;border-radius:12px;background:#111b15;text-align:center}
+    .throwit-live-average.active{border-color:#20d968;box-shadow:0 0 12px #20d96820}
+    .throwit-live-average-name{display:block;margin-bottom:7px;color:#a7b5aa;font-size:13px;overflow-wrap:anywhere}
+    .throwit-live-average-value{display:block;color:#8cff65;font-size:25px;font-weight:bold}
+    .throwit-live-average-label{display:block;margin-top:4px;color:#9aa99e;font-size:11px;letter-spacing:1px}
+    @media(max-width:380px){
+      #throwItLiveAverages{gap:7px}
+      .throwit-live-average{padding:12px 5px}
+      .throwit-live-average-value{font-size:21px}
     }
   `;
-
   document.head.appendChild(style);
 
   const modal = document.createElement("div");
   modal.id = "throwItModal";
-
-  modal.innerHTML = `
-    <div class="throwit-modal-box">
-      <div id="throwItModalContent"></div>
-    </div>
-  `;
-
+  modal.innerHTML = `<div class="throwit-modal-box"><div id="throwItModalContent"></div></div>`;
   document.body.appendChild(modal);
 }
 
 function closeThrowItModal() {
-  const modal = document.getElementById("throwItModal");
-
-  if (modal) {
-    modal.classList.remove("visible");
-  }
+  document.getElementById("throwItModal")?.classList.remove("visible");
 }
 
 function showThrowItModal(content) {
   createThrowItModal();
-
   const modal = document.getElementById("throwItModal");
   const area = document.getElementById("throwItModalContent");
-
   if (!modal || !area) return;
-
   area.innerHTML = content;
   modal.classList.add("visible");
 }
 
 function showCheckoutModal(onComplete) {
-  let dartsUsed = 3;
   let doubleConfirmed = true;
 
   showThrowItModal(`
     <h2>Checkout!</h2>
     <p>You have reached zero. Confirm your checkout details.</p>
-
-    <label class="throwit-modal-label" for="checkoutDarts">
-      How many darts did you use?
-    </label>
-
+    <label class="throwit-modal-label" for="checkoutDarts">How many darts did you use?</label>
     <select id="checkoutDarts" class="throwit-modal-select">
       <option value="1">1 dart</option>
       <option value="2">2 darts</option>
       <option value="3" selected>3 darts</option>
     </select>
-
-    <div class="throwit-modal-question">
-      Was your final dart a double?
-    </div>
-
+    <div class="throwit-modal-question">Was your final dart a double?</div>
     <div class="throwit-modal-choice">
       <button type="button" id="checkoutYes" class="selected">YES</button>
       <button type="button" id="checkoutNo">NO</button>
     </div>
-
     <div id="checkoutError" class="throwit-modal-error"></div>
-
     <div class="throwit-modal-buttons two">
-      <button type="button" id="checkoutCancel" class="throwit-modal-button">
-        Cancel
-      </button>
-      <button type="button" id="checkoutConfirm" class="throwit-modal-button primary">
-        Confirm
-      </button>
+      <button type="button" id="checkoutCancel" class="throwit-modal-button">Cancel</button>
+      <button type="button" id="checkoutConfirm" class="throwit-modal-button primary">Confirm</button>
     </div>
   `);
 
-  const select = document.getElementById("checkoutDarts");
-  const yesButton = document.getElementById("checkoutYes");
-  const noButton = document.getElementById("checkoutNo");
-  const confirmButton = document.getElementById("checkoutConfirm");
-  const cancelButton = document.getElementById("checkoutCancel");
+  const yes = document.getElementById("checkoutYes");
+  const no = document.getElementById("checkoutNo");
 
-  yesButton.onclick = function() {
+  yes.onclick = () => {
     doubleConfirmed = true;
-    yesButton.classList.add("selected");
-    noButton.classList.remove("selected");
+    yes.classList.add("selected");
+    no.classList.remove("selected");
   };
 
-  noButton.onclick = function() {
+  no.onclick = () => {
     doubleConfirmed = false;
-    noButton.classList.add("selected");
-    yesButton.classList.remove("selected");
+    no.classList.add("selected");
+    yes.classList.remove("selected");
   };
 
-  cancelButton.onclick = closeThrowItModal;
+  document.getElementById("checkoutCancel").onclick = closeThrowItModal;
 
-  confirmButton.onclick = function() {
-    dartsUsed = Number(select.value);
-
-    if (![1, 2, 3].includes(dartsUsed)) {
+  document.getElementById("checkoutConfirm").onclick = () => {
+    const darts = Number(document.getElementById("checkoutDarts").value);
+    if (![1, 2, 3].includes(darts)) {
       document.getElementById("checkoutError").textContent =
         "Choose between 1 and 3 darts.";
       return;
     }
-
     closeThrowItModal();
-    onComplete(dartsUsed, doubleConfirmed);
+    onComplete(darts, doubleConfirmed);
   };
 }
 
@@ -380,20 +262,14 @@ function showExitModal(onConfirm) {
   showThrowItModal(`
     <h2>Exit Match?</h2>
     <p>Are you sure you want to leave this match?</p>
-
     <div class="throwit-modal-buttons two">
-      <button type="button" id="exitCancel" class="throwit-modal-button">
-        Cancel
-      </button>
-      <button type="button" id="exitConfirm" class="throwit-modal-button danger">
-        Exit Match
-      </button>
+      <button type="button" id="exitCancel" class="throwit-modal-button">Cancel</button>
+      <button type="button" id="exitConfirm" class="throwit-modal-button danger">Exit Match</button>
     </div>
   `);
 
   document.getElementById("exitCancel").onclick = closeThrowItModal;
-
-  document.getElementById("exitConfirm").onclick = function() {
+  document.getElementById("exitConfirm").onclick = () => {
     closeThrowItModal();
     onConfirm();
   };
@@ -409,7 +285,7 @@ let currentDarts = [];
 let matchEntryMode = "total";
 
 // =====================================
-// STATISTICS HELPERS
+// STATISTICS
 // =====================================
 
 function createPlayerStatistics() {
@@ -429,9 +305,7 @@ function copyStatistics(stats) {
 }
 
 function recordVisit(player, score, dartsUsed) {
-  if (!player.statistics) {
-    player.statistics = createPlayerStatistics();
-  }
+  if (!player.statistics) player.statistics = createPlayerStatistics();
 
   const darts = Math.max(1, Math.min(3, Number(dartsUsed) || 3));
 
@@ -439,40 +313,27 @@ function recordVisit(player, score, dartsUsed) {
   player.statistics.dartsThrown += darts;
   player.statistics.totalVisits++;
 
-  // Each visit belongs to ONE scoring category.
-  // 180 is separate from 140+.
-
-  if (score === 180) {
-    player.statistics.visits180++;
-  } else if (score >= 140) {
-    player.statistics.visits140++;
-  } else if (score >= 100) {
-    player.statistics.visits100++;
-  } else if (score >= 60) {
-    player.statistics.visits60++;
-  }
+  if (score === 180) player.statistics.visits180++;
+  else if (score >= 140) player.statistics.visits140++;
+  else if (score >= 100) player.statistics.visits100++;
+  else if (score >= 60) player.statistics.visits60++;
 }
 
 function getPlayerAverage(player) {
   const stats = player.statistics;
-
   if (!stats || stats.dartsThrown === 0) return "0.00";
-
   return ((stats.totalScore / stats.dartsThrown) * 3).toFixed(2);
 }
 
 function getPlayer60PlusPercentage(player) {
   const stats = player.statistics;
-
   if (!stats || stats.totalVisits === 0) return "0.0";
 
-  const visits60Plus =
-    stats.visits60 +
-    stats.visits100 +
-    stats.visits140 +
-    stats.visits180;
+  const visits =
+    stats.visits60 + stats.visits100 +
+    stats.visits140 + stats.visits180;
 
-  return ((visits60Plus / stats.totalVisits) * 100).toFixed(1);
+  return ((visits / stats.totalVisits) * 100).toFixed(1);
 }
 
 // =====================================
@@ -483,98 +344,75 @@ function createLiveAverageDisplay() {
   if (document.getElementById("throwItLiveAverages")) return;
 
   const scoreboard = document.querySelector(".match-scoreboard");
-
-  if (!scoreboard) {
-    console.warn("Match scoreboard not found for live averages.");
-    return;
-  }
+  if (!scoreboard) return;
 
   const container = document.createElement("div");
   container.id = "throwItLiveAverages";
-
   container.innerHTML = `
     <div class="throwit-live-average" id="throwItLiveAverageCard0">
-      <span class="throwit-live-average-name" id="throwItLiveAverageName0">
-        Player 1
-      </span>
-      <strong class="throwit-live-average-value" id="throwItLiveAverageValue0">
-        0.00
-      </strong>
+      <span class="throwit-live-average-name" id="throwItLiveAverageName0">Player 1</span>
+      <strong class="throwit-live-average-value" id="throwItLiveAverageValue0">0.00</strong>
       <span class="throwit-live-average-label">AVERAGE</span>
     </div>
-
     <div class="throwit-live-average" id="throwItLiveAverageCard1">
-      <span class="throwit-live-average-name" id="throwItLiveAverageName1">
-        Player 2
-      </span>
-      <strong class="throwit-live-average-value" id="throwItLiveAverageValue1">
-        0.00
-      </strong>
+      <span class="throwit-live-average-name" id="throwItLiveAverageName1">Player 2</span>
+      <strong class="throwit-live-average-value" id="throwItLiveAverageValue1">0.00</strong>
       <span class="throwit-live-average-label">AVERAGE</span>
     </div>
   `;
-
   scoreboard.insertAdjacentElement("afterend", container);
 }
 
 function updateLiveMatchAverages() {
   if (!matchState) return;
-
   createLiveAverageDisplay();
 
   matchState.players.forEach((player, index) => {
-    const name = document.getElementById(
-      "throwItLiveAverageName" + index
-    );
-
-    const value = document.getElementById(
-      "throwItLiveAverageValue" + index
-    );
-
-    const card = document.getElementById(
-      "throwItLiveAverageCard" + index
-    );
+    const name = document.getElementById("throwItLiveAverageName" + index);
+    const value = document.getElementById("throwItLiveAverageValue" + index);
+    const card = document.getElementById("throwItLiveAverageCard" + index);
 
     if (name) name.textContent = player.name;
     if (value) value.textContent = getPlayerAverage(player);
-
-    if (card) {
-      card.classList.toggle(
-        "active",
-        index === matchState.currentPlayer
-      );
-    }
+    if (card) card.classList.toggle("active", index === matchState.currentPlayer);
   });
 }
 
 // =====================================
-// START MATCH
+// START MATCH SETTINGS
 // =====================================
 
-window.start501Match = function() {
-  const player1Input = document.getElementById("player1Name");
-  const player2Input = document.getElementById("player2Name");
-  const legsInput = document.getElementById("bestOfLegs");
-  const setsInput = document.getElementById("bestOfSets");
-  const gameInInput = document.getElementById("gameIn");
-  const gameOutInput = document.getElementById("gameOut");
+window.start501Match = function(type = "friend") {
+  matchType = type;
 
-  if (!player1Input || !player2Input || !legsInput ||
-      !setsInput || !gameInInput || !gameOutInput) {
-    setMatchMessage("Some match settings are missing.");
-    return;
+  let player1Name, player2Name, legs, sets, gameIn, gameOut;
+
+  if (type === "dartbot") {
+    if (!selectedDartbot) {
+      alert("Please choose a Dartbot first.");
+      return;
+    }
+
+    player1Name =
+      document.getElementById("botPlayer1Name").value.trim() || "Player 1";
+    player2Name = selectedDartbot.name;
+    legs = Number(document.getElementById("botBestOfLegs").value);
+    sets = Number(document.getElementById("botBestOfSets").value);
+    gameIn = document.getElementById("botGameIn").value;
+    gameOut = document.getElementById("botGameOut").value;
+  } else {
+    player1Name =
+      document.getElementById("player1Name").value.trim() || "Player 1";
+    player2Name =
+      document.getElementById("player2Name").value.trim() || "Player 2";
+    legs = Number(document.getElementById("bestOfLegs").value);
+    sets = Number(document.getElementById("bestOfSets").value);
+    gameIn = document.getElementById("gameIn").value;
+    gameOut = document.getElementById("gameOut").value;
   }
 
-  const player1Name = player1Input.value.trim() || "Player 1";
-  const player2Name = player2Input.value.trim() || "Player 2";
-
-  const bestOfLegs = Number(legsInput.value);
-  const bestOfSets = Number(setsInput.value);
-
-  if (![1, 3, 5, 7, 9].includes(bestOfLegs) ||
-      ![1, 3, 5, 7, 9].includes(bestOfSets)) {
-    return;
-  }
+  if (![1, 3, 5, 7, 9].includes(legs) ||
+      ![1, 3, 5, 7, 9].includes(sets)) return;
 
   matchState = {
     players: [
@@ -584,7 +422,7 @@ window.start501Match = function() {
         legs: 0,
         totalLegsWon: 0,
         sets: 0,
-        hasStarted: gameInInput.value === "single",
+        hasStarted: gameIn === "single",
         statistics: createPlayerStatistics()
       },
       {
@@ -593,19 +431,19 @@ window.start501Match = function() {
         legs: 0,
         totalLegsWon: 0,
         sets: 0,
-        hasStarted: gameInInput.value === "single",
-        statistics: createPlayerStatistics()
+        hasStarted: gameIn === "single",
+        statistics: createPlayerStatistics(),
+        isDartbot: type === "dartbot"
       }
     ],
-
     currentPlayer: 0,
     firstPlayer: 0,
     legNumber: 1,
     setNumber: 1,
-    bestOfLegs,
-    bestOfSets,
-    gameIn: gameInInput.value,
-    gameOut: gameOutInput.value,
+    bestOfLegs: legs,
+    bestOfSets: sets,
+    gameIn,
+    gameOut,
     startingScore: 501,
     turnStartScore: 501,
     history: [],
@@ -614,7 +452,134 @@ window.start501Match = function() {
 
   currentDarts = [];
   selectedMultiplier = 1;
+  botTurnRunning = false;
+  botTurnToken++;
 
+  bullupState = {
+    currentPlayer: 0,
+    roundStarter: 0,
+    results: [null, null],
+    round: 1
+  };
+
+  [0, 1].forEach(index => {
+    const name = document.getElementById("bullupName" + index);
+    const value = document.getElementById("bullupValue" + index);
+    const card = document.getElementById("bullupCard" + index);
+
+    if (name) name.textContent = matchState.players[index].name;
+    if (value) value.textContent = "Waiting";
+    if (card) card.classList.remove("active");
+  });
+
+  updateBullUpDisplay();
+  window.showPage("match-bullup");
+};
+
+// =====================================
+// BULL-UP
+// =====================================
+
+function updateBullUpDisplay() {
+  if (!bullupState || !matchState) return;
+
+  const current = bullupState.currentPlayer;
+  const player = matchState.players[current];
+
+  const message = document.getElementById("bullupMessage");
+  if (message) {
+    message.textContent =
+      player.name + " throws · Round " + bullupState.round;
+  }
+
+  [0, 1].forEach(index => {
+    const card = document.getElementById("bullupCard" + index);
+    if (card) card.classList.toggle("active", index === current);
+  });
+}
+
+window.submitBullUp = function(score) {
+  if (!bullupState || !matchState) return;
+  if (![0, 25, 50].includes(score)) return;
+
+  const playerIndex = bullupState.currentPlayer;
+  bullupState.results[playerIndex] = score;
+
+  const value = document.getElementById("bullupValue" + playerIndex);
+  if (value) {
+    value.textContent =
+      score === 50 ? "Bullseye · 50" :
+      score === 25 ? "Outer Bull · 25" : "Outside · 0";
+  }
+
+  if (playerIndex === 0) {
+    bullupState.currentPlayer = 1;
+    updateBullUpDisplay();
+
+    // Dartbot automatically throws its bull-up dart.
+    if (matchState.players[1].isDartbot) {
+      setTimeout(() => {
+        if (!bullupState || !matchState) return;
+        submitBullUp(generateBotBullUp());
+      }, 750);
+    }
+    return;
+  }
+
+  const first = bullupState.results[0];
+  const second = bullupState.results[1];
+
+  if (first === second) {
+    bullupState.round++;
+    bullupState.roundStarter = 1 - bullupState.roundStarter;
+    bullupState.currentPlayer = bullupState.roundStarter;
+    bullupState.results = [null, null];
+
+    [0, 1].forEach(index => {
+      const result = document.getElementById("bullupValue" + index);
+      if (result) result.textContent = "Waiting";
+    });
+
+    updateBullUpDisplay();
+
+    if (matchState.players[bullupState.currentPlayer].isDartbot) {
+      setTimeout(() => {
+        if (!bullupState || !matchState) return;
+        submitBullUp(generateBotBullUp());
+      }, 750);
+    }
+    return;
+  }
+
+  const winnerIndex = first > second ? 0 : 1;
+  matchState.firstPlayer = winnerIndex;
+  matchState.currentPlayer = winnerIndex;
+  matchState.turnStartScore = 501;
+
+  const message = document.getElementById("bullupMessage");
+  if (message) {
+    message.textContent =
+      matchState.players[winnerIndex].name + " wins the bull-up and starts!";
+  }
+
+  setTimeout(() => {
+    if (!matchState) return;
+    startMatchAfterBullUp();
+  }, 1100);
+};
+
+function generateBotBullUp() {
+  const roll = Math.random();
+  if (roll < 0.12) return 50;
+  if (roll < 0.65) return 25;
+  return 0;
+}
+
+function startMatchAfterBullUp() {
+  if (!matchState) return;
+
+  currentDarts = [];
+  selectedMultiplier = 1;
   setMatchEntryMode("total");
   updateMatchDisplay();
   updateMatchDartSlots();
@@ -627,12 +592,22 @@ window.start501Match = function() {
   if (entryArea) entryArea.hidden = false;
   if (totalInput) totalInput.value = "";
 
-  setMatchMessage("Match started. " + player1Name + " throws first.");
+  setMatchMessage(
+    "Match started. " + matchState.players[matchState.currentPlayer].name +
+    " throws first."
+  );
 
   const status = document.getElementById("matchDartStatus");
   if (status) status.textContent = "Choose your first dart.";
 
   window.showPage("match-game");
+  maybeStartDartbotTurn();
+}
+
+window.exitBullUp = function() {
+  matchState = null;
+  bullupState = null;
+  window.showPage("match");
 };
 
 // =====================================
@@ -659,34 +634,28 @@ function updateMatchDisplay() {
         (player.hasStarted ? "" : " · Needs double in");
     }
 
-    if (card) {
-      card.classList.toggle("active", index === matchState.currentPlayer);
-    }
+    if (card) card.classList.toggle("active", index === matchState.currentPlayer);
 
     if (turn) {
       turn.textContent =
         index === matchState.currentPlayer ? "● YOUR TURN" : "WAITING";
+      if (player.isDartbot && index === matchState.currentPlayer) {
+        turn.textContent = "● DARTBOT TURN";
+      }
     }
   });
 
   const info = document.getElementById("matchInfo");
-
   if (info) {
     info.textContent =
       "Leg " + matchState.legNumber +
       " · Set " + matchState.setNumber +
-      " · " +
-      (matchState.gameIn === "double" ? "Double In" : "Single In") +
-      " · " +
-      (matchState.gameOut === "double" ? "Double Out" : "Single Out");
+      " · " + (matchState.gameIn === "double" ? "Double In" : "Single In") +
+      " · " + (matchState.gameOut === "double" ? "Double Out" : "Single Out");
   }
 
   updateLiveMatchAverages();
 }
-
-// =====================================
-// MATCH MESSAGE
-// =====================================
 
 function setMatchMessage(message) {
   const element = document.getElementById("matchMessage");
@@ -694,7 +663,7 @@ function setMatchMessage(message) {
 }
 
 // =====================================
-// CHANGE INPUT MODE
+// INPUT MODE
 // =====================================
 
 window.setMatchEntryMode = function(mode) {
@@ -728,9 +697,7 @@ window.submitTotalScore = function() {
   const score = Number(input.value);
 
   if (input.value.trim() === "" ||
-      !Number.isInteger(score) ||
-      score < 0 ||
-      score > 180) {
+      !Number.isInteger(score) || score < 0 || score > 180) {
     setMatchMessage("Enter a score between 0 and 180.");
     return;
   }
@@ -752,35 +719,23 @@ window.submitTotalScore = function() {
 
   if (newScore === 0) {
     if (matchState.gameOut === "double") {
-      showCheckoutModal(function(dartsUsed, doubleConfirmed) {
+      showCheckoutModal((dartsUsed, doubleConfirmed) => {
         if (!matchState || matchState.finished) return;
 
         if (!doubleConfirmed) {
-          finishTurn(
-            0,
-            true,
-            "BUST! A Double Out must finish on a double.",
-            dartsUsed
-          );
+          finishTurn(0, true, "BUST! A Double Out must finish on a double.", dartsUsed);
           input.value = "";
           return;
         }
 
         const playerIndex = matchState.currentPlayer;
         const statsBefore = copyStatistics(player.statistics);
-
         recordVisit(player, score, dartsUsed);
 
-        matchState.history.push({
-          type: "checkout",
-          playerIndex,
-          statsBefore
-        });
-
+        matchState.history.push({ type: "checkout", playerIndex, statsBefore });
         input.value = "";
         finishLeg(playerIndex);
       });
-
       return;
     }
 
@@ -796,34 +751,27 @@ window.submitTotalScore = function() {
 };
 
 // =====================================
-// MULTIPLIER SELECTION
+// MULTIPLIERS
 // =====================================
 
 window.setMatchMultiplier = function(multiplier) {
   if (![1, 2, 3].includes(multiplier)) return;
-
   selectedMultiplier = multiplier;
   updateMultiplierButtons();
 };
 
 function updateMultiplierButtons() {
-  document.getElementById("multiplierSingle")
-    ?.classList.toggle("active", selectedMultiplier === 1);
-
-  document.getElementById("multiplierDouble")
-    ?.classList.toggle("active", selectedMultiplier === 2);
-
-  document.getElementById("multiplierTriple")
-    ?.classList.toggle("active", selectedMultiplier === 3);
+  document.getElementById("multiplierSingle")?.classList.toggle("active", selectedMultiplier === 1);
+  document.getElementById("multiplierDouble")?.classList.toggle("active", selectedMultiplier === 2);
+  document.getElementById("multiplierTriple")?.classList.toggle("active", selectedMultiplier === 3);
 }
 
 // =====================================
-// ADD INDIVIDUAL DART
+// INDIVIDUAL DARTS
 // =====================================
 
 window.addMatchDart = function(number) {
   if (!matchState || matchState.finished || currentDarts.length >= 3) return;
-
   if (!Number.isInteger(number) || number < 0 || number > 25) return;
 
   if (number === 25 && selectedMultiplier === 3) {
@@ -845,37 +793,21 @@ window.addMatchDart = function(number) {
   updateMatchDartSlots();
   updateDartStatus();
 
-  if (currentDarts.length === 3) {
-    submitIndividualTurn();
-  } else {
-    checkCurrentDartBust();
-  }
+  if (currentDarts.length === 3) submitIndividualTurn();
+  else checkCurrentDartBust();
 };
-
-// =====================================
-// UPDATE DART STATUS
-// =====================================
 
 function updateDartStatus() {
   const total = currentDarts.reduce((sum, dart) => sum + dart.score, 0);
   const status = document.getElementById("matchDartStatus");
-
-  if (status) {
-    status.textContent =
-      "Turn score: " + total +
-      " · Darts: " + currentDarts.length + "/3";
-  }
+  if (status) status.textContent =
+    "Turn score: " + total + " · Darts: " + currentDarts.length + "/3";
 }
-
-// =====================================
-// CHECK CURRENT DARTS FOR BUST
-// =====================================
 
 function checkCurrentDartBust() {
   if (!matchState || currentDarts.length === 0) return;
 
   const player = matchState.players[matchState.currentPlayer];
-
   let score = 0;
   let hasStarted = player.hasStarted;
 
@@ -903,10 +835,6 @@ function checkCurrentDartBust() {
   }
 }
 
-// =====================================
-// UPDATE DART SLOTS
-// =====================================
-
 function updateMatchDartSlots() {
   for (let i = 0; i < 3; i++) {
     const slot = document.getElementById("matchDartSlot" + i);
@@ -916,19 +844,16 @@ function updateMatchDartSlots() {
 
     if (dart) {
       let label = "MISS";
-
       if (dart.number > 0) {
         const multiplierName =
           dart.multiplier === 1 ? "S" :
           dart.multiplier === 2 ? "D" : "T";
-
         label = multiplierName + dart.number;
       }
 
       slot.innerHTML =
         "Dart " + (i + 1) +
         "<strong>" + label + " (" + dart.score + ")</strong>";
-
       slot.classList.remove("current");
     } else {
       slot.innerHTML = "Dart " + (i + 1) + "<strong>—</strong>";
@@ -937,64 +862,40 @@ function updateMatchDartSlots() {
   }
 }
 
-// =====================================
-// UNDO CURRENT DART
-// =====================================
-
 window.undoMatchDart = function() {
   if (currentDarts.length === 0) return;
-
   currentDarts.pop();
   selectedMultiplier = 1;
-
   updateMultiplierButtons();
   updateMatchDartSlots();
   updateDartStatus();
-
   setMatchMessage("Last dart removed.");
 };
-
-// =====================================
-// CLEAR CURRENT DARTS
-// =====================================
 
 window.clearMatchDarts = function() {
   currentDarts = [];
   selectedMultiplier = 1;
-
   updateMultiplierButtons();
   updateMatchDartSlots();
 
   const status = document.getElementById("matchDartStatus");
   if (status) status.textContent = "Choose your first dart.";
-
   setMatchMessage("Darts cleared.");
 };
 
-// =====================================
-// FINISH CURRENT TURN EARLY
-// =====================================
-
 window.finishMatchTurn = function() {
   if (!matchState || matchState.finished) return;
-
   if (currentDarts.length === 0) {
     setMatchMessage("Enter at least one dart first.");
     return;
   }
-
   submitIndividualTurn();
 };
-
-// =====================================
-// SUBMIT INDIVIDUAL TURN
-// =====================================
 
 function submitIndividualTurn() {
   if (!matchState || currentDarts.length === 0) return;
 
   const player = matchState.players[matchState.currentPlayer];
-
   let score = 0;
   let hasStarted = player.hasStarted;
 
@@ -1016,21 +917,13 @@ function submitIndividualTurn() {
   const bust =
     newScore < 0 ||
     newScore === 1 ||
-    (newScore === 0 &&
-      matchState.gameOut === "double" &&
-      !lastDart.isDouble);
+    (newScore === 0 && matchState.gameOut === "double" && !lastDart.isDouble);
 
   if (bust) {
     currentDarts = [];
     selectedMultiplier = 1;
     updateMatchDartSlots();
-
-    finishTurn(
-      0,
-      true,
-      "BUST! Your score returns to the start of the turn.",
-      dartsUsed
-    );
+    finishTurn(0, true, "BUST! Your score returns to the start of the turn.", dartsUsed);
     return;
   }
 
@@ -1039,29 +932,20 @@ function submitIndividualTurn() {
   if (newScore === 0) {
     const playerIndex = matchState.currentPlayer;
     const statsBefore = copyStatistics(player.statistics);
-
     recordVisit(player, score, dartsUsed);
-
-    matchState.history.push({
-      type: "checkout",
-      playerIndex,
-      statsBefore
-    });
+    matchState.history.push({ type: "checkout", playerIndex, statsBefore });
 
     currentDarts = [];
     selectedMultiplier = 1;
     updateMatchDartSlots();
-
     finishLeg(playerIndex);
     return;
   }
 
   currentDarts = [];
   selectedMultiplier = 1;
-
   updateMatchDartSlots();
   updateMultiplierButtons();
-
   finishTurn(score, false, "Scored " + score + ".", dartsUsed);
 }
 
@@ -1113,6 +997,184 @@ function finishTurn(score, isBust, message, dartsUsed = 3) {
 
   const totalInput = document.getElementById("totalScoreInput");
   if (totalInput) totalInput.value = "";
+
+  maybeStartDartbotTurn();
+}
+
+// =====================================
+// DARTBOT THROW SIMULATION
+// =====================================
+
+function botGenerateDart(bot) {
+  const skill = bot.average;
+
+  // Better bots hit more trebles and doubles.
+  const tripleChance = Math.min(0.55, Math.max(0.08, (skill - 30) / 150));
+  const doubleChance = 0.10 + skill / 500;
+  const missChance = Math.max(0.03, 0.18 - skill / 700);
+
+  const roll = Math.random();
+
+  if (roll < missChance) {
+    return { number: 0, multiplier: 1, score: 0, isDouble: false };
+  }
+
+  let multiplier = 1;
+  if (roll < missChance + tripleChance) multiplier = 3;
+  else if (roll < missChance + tripleChance + doubleChance) multiplier = 2;
+
+  const number = Math.floor(Math.random() * 20) + 1;
+
+  return {
+    number,
+    multiplier,
+    score: number * multiplier,
+    isDouble: multiplier === 2
+  };
+}
+
+function generateBotTurn(bot, player) {
+  const darts = [];
+  let score = 0;
+  let hasStarted = player.hasStarted;
+  const remaining = player.remaining;
+
+  for (let i = 0; i < 3; i++) {
+    let dart = botGenerateDart(bot);
+
+    if (!hasStarted && matchState.gameIn === "double") {
+      // The bot must hit a double to enter the game.
+      if (dart.isDouble) {
+        hasStarted = true;
+      } else {
+        dart = { number: 0, multiplier: 1, score: 0, isDouble: false };
+      }
+    }
+
+    const newTotal = score + dart.score;
+    const left = remaining - newTotal;
+
+    if (left < 0 || left === 1) {
+      dart = { number: 0, multiplier: 1, score: 0, isDouble: false };
+      darts.push(dart);
+      return { darts, score: 0, bust: true, hasStarted: player.hasStarted };
+    }
+
+    if (left === 0) {
+      if (matchState.gameOut === "double" && !dart.isDouble) {
+        dart = { number: 0, multiplier: 1, score: 0, isDouble: false };
+        darts.push(dart);
+        return { darts, score: 0, bust: true, hasStarted: player.hasStarted };
+      }
+
+      darts.push(dart);
+      score += dart.score;
+      return { darts, score, checkout: true, hasStarted };
+    }
+
+    darts.push(dart);
+    score += dart.score;
+  }
+
+  return { darts, score, bust: false, hasStarted };
+}
+
+function maybeStartDartbotTurn() {
+  if (!matchState || matchState.finished || botTurnRunning) return;
+
+  const player = matchState.players[matchState.currentPlayer];
+  if (!player || !player.isDartbot) return;
+
+  botTurnRunning = true;
+  const token = ++botTurnToken;
+
+  const entryArea = document.getElementById("matchEntryArea");
+  const throwBox = document.getElementById("dartbotThrowBox");
+
+  if (entryArea) entryArea.hidden = true;
+  if (throwBox) throwBox.hidden = false;
+
+  const title = document.getElementById("dartbotThrowTitle");
+  if (title) {
+    title.innerHTML =
+      `<span class="bot-avatar">${selectedDartbot.face}</span> ${player.name} is throwing...`;
+  }
+
+  const result = generateBotTurn(selectedDartbot, player);
+  animateDartbotThrow(result, token);
+}
+
+function animateDartbotThrow(result, token) {
+  const message = document.getElementById("botThrowMessage");
+
+  if (message) message.textContent = "Getting ready...";
+
+  [0, 1, 2].forEach(i => {
+    const dart = document.getElementById("botDart" + i);
+    if (dart) dart.classList.remove("hit");
+  });
+
+  let index = 0;
+
+  function throwNextDart() {
+    if (!matchState || token !== botTurnToken) return;
+
+    if (index >= result.darts.length) {
+      setTimeout(() => finishDartbotTurn(result, token), 500);
+      return;
+    }
+
+    const dartElement = document.getElementById("botDart" + index);
+    const dart = result.darts[index];
+
+    if (dartElement) dartElement.classList.add("hit");
+
+    if (message) {
+      message.textContent =
+        "Dart " + (index + 1) + ": " +
+        (dart.score === 0 ? "MISS" :
+          (dart.multiplier === 3 ? "Triple " :
+            dart.multiplier === 2 ? "Double " : "Single ") +
+          dart.number + " · " + dart.score);
+    }
+
+    index++;
+    setTimeout(throwNextDart, 800);
+  }
+
+  setTimeout(throwNextDart, 500);
+}
+
+function finishDartbotTurn(result, token) {
+  if (!matchState || token !== botTurnToken) return;
+
+  const player = matchState.players[matchState.currentPlayer];
+  player.hasStarted = result.hasStarted;
+
+  const throwBox = document.getElementById("dartbotThrowBox");
+  if (throwBox) throwBox.hidden = true;
+
+  const entryArea = document.getElementById("matchEntryArea");
+  if (entryArea) entryArea.hidden = false;
+
+  botTurnRunning = false;
+
+  if (result.checkout) {
+    const playerIndex = matchState.currentPlayer;
+    const statsBefore = copyStatistics(player.statistics);
+
+    recordVisit(player, result.score, result.darts.length);
+    matchState.history.push({ type: "checkout", playerIndex, statsBefore });
+    finishLeg(playerIndex);
+    return;
+  }
+
+  finishTurn(
+    result.score,
+    result.bust,
+    result.bust ? "Dartbot busts!" : "Dartbot scored " + result.score + ".",
+    result.darts.length
+  );
 }
 
 // =====================================
@@ -1140,13 +1202,9 @@ function finishLeg(winnerIndex) {
 
   if (winner.legs >= legsNeeded) {
     winner.sets++;
-
-    matchState.players.forEach(player => {
-      player.legs = 0;
-    });
+    matchState.players.forEach(player => player.legs = 0);
 
     const setsNeeded = Math.floor(matchState.bestOfSets / 2) + 1;
-
     if (winner.sets >= setsNeeded) {
       finishMatch(winnerIndex);
       return;
@@ -1156,12 +1214,15 @@ function finishLeg(winnerIndex) {
   }
 
   matchState.legNumber++;
+
+  // Alternate who starts each leg.
   matchState.firstPlayer = 1 - matchState.firstPlayer;
 
   resetLeg();
   updateMatchDisplay();
 
   setMatchMessage(winner.name + " wins the leg! New leg starting.");
+  maybeStartDartbotTurn();
 }
 
 // =====================================
@@ -1194,6 +1255,8 @@ function resetLeg() {
 
 function finishMatch(winnerIndex) {
   matchState.finished = true;
+  botTurnRunning = false;
+  botTurnToken++;
 
   const winner = matchState.players[winnerIndex];
 
@@ -1203,72 +1266,44 @@ function finishMatch(winnerIndex) {
   if (winnerText) winnerText.textContent = winner.name + " Wins!";
   if (details) details.textContent = "Final result: " + winner.sets + " sets won.";
 
+  const entryArea = document.getElementById("matchEntryArea");
+  const throwBox = document.getElementById("dartbotThrowBox");
+  if (entryArea) entryArea.hidden = true;
+  if (throwBox) throwBox.hidden = true;
+
   updateMatchDisplay();
   showMatchStatistics(winnerIndex);
-
   window.showPage("match-statistics");
 }
 
 // =====================================
-// SHOW MATCH STATISTICS
+// MATCH STATISTICS
 // =====================================
 
 function showMatchStatistics(winnerIndex) {
   if (!matchState) return;
 
   const winner = matchState.players[winnerIndex];
-  const winnerHeading = document.getElementById("statisticsWinner");
-
-  if (winnerHeading) {
-    winnerHeading.textContent = winner.name + " Wins the Match!";
-  }
+  const heading = document.getElementById("statisticsWinner");
+  if (heading) heading.textContent = winner.name + " Wins the Match!";
 
   matchState.players.forEach((player, index) => {
-    const nameElement = document.getElementById("statisticsPlayer" + index);
+    const name = document.getElementById("statisticsPlayer" + index);
     const grid = document.getElementById("statisticsGrid" + index);
 
-    if (nameElement) nameElement.textContent = player.name;
+    if (name) name.textContent = player.name;
     if (!grid) return;
 
     const stats = player.statistics;
-    const average = getPlayerAverage(player);
-    const percentage60Plus = getPlayer60PlusPercentage(player);
 
     grid.innerHTML = `
-      <div class="stat-card">
-        <strong>${average}</strong>
-        <span>Average</span>
-      </div>
-
-      <div class="stat-card">
-        <strong>${player.totalLegsWon}</strong>
-        <span>Legs Won</span>
-      </div>
-
-      <div class="stat-card">
-        <strong>${stats.visits60}</strong>
-        <span>60–99</span>
-      </div>
-
-      <div class="stat-card">
-        <strong>${stats.visits100}</strong>
-        <span>100–139</span>
-      </div>
-
-      <div class="stat-card">
-        <strong>${stats.visits140}</strong>
-        <span>140–179</span>
-      </div>
-
-      <div class="stat-card">
-        <strong>${stats.visits180}</strong>
-        <span>180</span>
-      </div>
-
-      <div class="stat-card">
-        <strong>${percentage60Plus}%</strong>
-        <span>60+ Visits</span>
-      </div>
+      <div class="stat-card"><strong>${getPlayerAverage(player)}</strong><span>Average</span></div>
+      <div class="stat-card"><strong>${player.totalLegsWon}</strong><span>Legs Won</span></div>
+      <div class="stat-card"><strong>${stats.visits60}</strong><span>60–99</span></div>
+      <div class="stat-card"><strong>${stats.visits100}</strong><span>100–139</span></div>
+      <div class="stat-card"><strong>${stats.visits140}</strong><span>140–179</span></div>
+      <div class="stat-card"><strong>${stats.visits180}</strong><span>180</span></div>
+      <div class="stat-card"><strong>${getPlayer60PlusPercentage(player)}%</strong><span>60+ Visits</span></div>
     `;
   });
 }
@@ -1283,11 +1318,13 @@ window.exitMatch = function() {
     return;
   }
 
-  showExitModal(function() {
+  showExitModal(() => {
     matchState = null;
+    bullupState = null;
     currentDarts = [];
     selectedMultiplier = 1;
-
+    botTurnRunning = false;
+    botTurnToken++;
     window.showPage("match");
   });
 };
@@ -1304,6 +1341,11 @@ window.undoMatchTurn = function() {
 
   if (matchState.finished) {
     setMatchMessage("Start a new match to continue.");
+    return;
+  }
+
+  if (matchState.players[matchState.currentPlayer].isDartbot) {
+    setMatchMessage("Wait for the Dartbot to finish its turn.");
     return;
   }
 
@@ -1340,7 +1382,6 @@ window.undoMatchTurn = function() {
       matchState.history.pop();
 
       const winner = matchState.players[previous.winnerIndex];
-
       if (winner.legs > 0) winner.legs--;
       if (winner.totalLegsWon > 0) winner.totalLegsWon--;
 
@@ -1360,7 +1401,6 @@ window.undoMatchTurn = function() {
       updateMatchDisplay();
       updateMatchDartSlots();
       updateMultiplierButtons();
-
       setMatchMessage("Checkout undone.");
       return;
     }
@@ -1375,9 +1415,7 @@ window.undoMatchTurn = function() {
     if (winner.legs > 0) winner.legs--;
     if (winner.totalLegsWon > 0) winner.totalLegsWon--;
 
-    if (winner.sets > 0 && winner.legs === 0) {
-      winner.sets--;
-    }
+    if (winner.sets > 0 && winner.legs === 0) winner.sets--;
 
     matchState.legNumber = last.previousLegNumber;
     matchState.setNumber = last.previousSetNumber;
@@ -1410,7 +1448,6 @@ window.undoMatchTurn = function() {
 function previewVideo(inputId, previewId) {
   const input = document.getElementById(inputId);
   const preview = document.getElementById(previewId);
-
   if (!input || !preview) return;
 
   input.addEventListener("change", function() {
@@ -1518,7 +1555,6 @@ window.detectThrows = async function() {
     await waitForVideoMetadata(video);
 
     const duration = video.duration;
-
     if (!Number.isFinite(duration) || duration <= 0) {
       throw new Error("Invalid video duration.");
     }
@@ -1531,16 +1567,11 @@ window.detectThrows = async function() {
     if (!ctx) throw new Error("Canvas unavailable.");
 
     const count = Math.min(40, Math.max(10, Math.floor(duration * 1.2)));
-
     const scores = [];
     let previousFrame = null;
 
     for (let i = 0; i < count; i++) {
-      const time = Math.min(
-        duration - 0.05,
-        (i + 1) * duration / (count + 1)
-      );
-
+      const time = Math.min(duration - 0.05, (i + 1) * duration / (count + 1));
       await seekVideo(video, time);
       ctx.drawImage(video, 0, 0, 32, 32);
 
@@ -1557,16 +1588,13 @@ window.detectThrows = async function() {
         for (let p = 0; p < gray.length; p++) {
           movement += Math.abs(gray[p] - previousFrame[p]);
         }
-
         movement /= gray.length;
       }
 
       scores.push({ time, movement });
       previousFrame = gray;
 
-      message.textContent =
-        "Analyzing " + Math.round((i + 1) / count * 100) + "%";
-
+      message.textContent = "Analyzing " + Math.round((i + 1) / count * 100) + "%";
       await new Promise(resolve => setTimeout(resolve, 0));
     }
 
@@ -1586,10 +1614,8 @@ window.detectThrows = async function() {
     const peaks = [];
 
     for (let i = 1; i < smooth.length - 1; i++) {
-      if (
-        smooth[i].movement >= smooth[i - 1].movement &&
-        smooth[i].movement >= smooth[i + 1].movement
-      ) {
+      if (smooth[i].movement >= smooth[i - 1].movement &&
+          smooth[i].movement >= smooth[i + 1].movement) {
         peaks.push(smooth[i]);
       }
     }
@@ -1599,30 +1625,21 @@ window.detectThrows = async function() {
     const selected = [];
 
     for (const candidate of peaks) {
-      const farEnough = selected.every(item =>
-        Math.abs(item.time - candidate.time) >= 2
-      );
-
+      const farEnough = selected.every(item => Math.abs(item.time - candidate.time) >= 2);
       if (farEnough) selected.push(candidate);
       if (selected.length === 3) break;
     }
 
     if (selected.length < 3) {
       for (const candidate of smooth) {
-        const farEnough = selected.every(item =>
-          Math.abs(item.time - candidate.time) >= 2
-        );
-
+        const farEnough = selected.every(item => Math.abs(item.time - candidate.time) >= 2);
         if (farEnough) selected.push(candidate);
         if (selected.length === 3) break;
       }
     }
 
     selected.sort((a, b) => a.time - b.time);
-
-    if (selected.length === 0) {
-      throw new Error("No possible moments found.");
-    }
+    if (selected.length === 0) throw new Error("No possible moments found.");
 
     throwClips = {};
 
@@ -1638,12 +1655,10 @@ window.detectThrows = async function() {
       button.type = "button";
       button.textContent = "Throw " + number + " – Review";
       button.onclick = () => openThrow(number);
-
       list.appendChild(button);
     });
 
     localStorage.setItem("throwClips", JSON.stringify(throwClips));
-
     message.textContent =
       "Found " + selected.length + " possible moments. Review below.";
 
@@ -1667,25 +1682,21 @@ window.openThrow = function(number) {
   const front = document.getElementById("frontVideo");
 
   const file = side.files[0] || front.files[0];
-
   if (!file || !player || !title || !clip) return;
 
   const saved = throwClips[number];
   if (!saved) return;
 
   if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
-
   currentClipUrl = URL.createObjectURL(file);
 
   title.textContent = "Throw " + number;
   player.hidden = false;
-
   clip.src = currentClipUrl;
   clip.load();
 
   clip.onloadedmetadata = function() {
     clip.currentTime = saved.start;
-
     clip.ontimeupdate = function() {
       if (clip.currentTime >= saved.end) {
         clip.pause();
@@ -1698,54 +1709,32 @@ window.openThrow = function(number) {
   player.scrollIntoView({ behavior: "smooth" });
 };
 
-// =====================================
-// CLOSE THROW PLAYER
-// =====================================
-
 window.closeThrowPlayer = function() {
   const player = document.getElementById("throwPlayer");
   const clip = document.getElementById("throwClip");
-
   if (clip) clip.pause();
   if (player) player.hidden = true;
 };
 
-// =====================================
-// SET THROW START
-// =====================================
-
 window.setThrowStart = function() {
   const clip = document.getElementById("throwClip");
   const message = document.getElementById("clipMessage");
-
   if (!clip || !message) return;
-
   throwStart = clip.currentTime;
   message.textContent = "Start set at " + throwStart.toFixed(2) + " seconds.";
 };
 
-// =====================================
-// SET THROW END
-// =====================================
-
 window.setThrowEnd = function() {
   const clip = document.getElementById("throwClip");
   const message = document.getElementById("clipMessage");
-
   if (!clip || !message) return;
-
   throwEnd = clip.currentTime;
   message.textContent = "End set at " + throwEnd.toFixed(2) + " seconds.";
 };
 
-// =====================================
-// SAVE THROW CLIP
-// =====================================
-
 window.saveThrowClip = function() {
   const title = document.getElementById("throwTitle");
   const message = document.getElementById("clipMessage");
-
   if (!title || !message) return;
 
   if (throwStart === null || throwEnd === null || throwEnd <= throwStart) {
@@ -1754,21 +1743,15 @@ window.saveThrowClip = function() {
   }
 
   const number = Number(title.textContent.replace("Throw ", ""));
-
   if (!Number.isFinite(number) || number < 1) {
     message.textContent = "Could not identify this throw.";
     return;
   }
 
-  throwClips[number] = {
-    start: throwStart,
-    end: throwEnd
-  };
-
+  throwClips[number] = { start: throwStart, end: throwEnd };
   localStorage.setItem("throwClips", JSON.stringify(throwClips));
 
   message.textContent = "Throw " + number + " saved.";
-
   throwStart = null;
   throwEnd = null;
 };
@@ -1794,7 +1777,6 @@ let landmarkTransitionDuration = 15;
 let fallbackPoseLandmarker = null;
 let fallbackReady = false;
 let fallbackLoading = false;
-
 let lastDetectionTime = 0;
 
 // =====================================
@@ -1844,7 +1826,6 @@ function initializeThrowItWorker() {
 
       if (data.type === "result") {
         workerFramePending = false;
-
         if (data.landmarks) {
           updateLandmarks(data.landmarks, data.videoTime, data.analysisTime);
         }
@@ -1872,12 +1853,10 @@ function initializeThrowItWorker() {
 
 async function initializeFallbackAI() {
   if (fallbackLoading || fallbackReady) return;
-
   fallbackLoading = true;
 
   try {
     console.log("Loading fallback AI on main thread...");
-
     await window.ThrowItPoseReady;
 
     if (!window.ThrowItPose) {
@@ -1907,14 +1886,13 @@ async function initializeFallbackAI() {
 
   } catch (error) {
     console.error("Fallback AI loading error:", error);
-
   } finally {
     fallbackLoading = false;
   }
 }
 
 // =====================================
-// GET INTERPOLATED LANDMARKS
+// INTERPOLATED LANDMARKS
 // =====================================
 
 function getDisplayedLandmarks(now = performance.now()) {
@@ -1922,17 +1900,11 @@ function getDisplayedLandmarks(now = performance.now()) {
   if (!landmarkTransitionFrom) return landmarkTransitionTo;
 
   const elapsed = now - landmarkTransitionStart;
-
-  const progress = Math.max(
-    0,
-    Math.min(1, elapsed / landmarkTransitionDuration)
-  );
-
+  const progress = Math.max(0, Math.min(1, elapsed / landmarkTransitionDuration));
   const eased = progress * progress * (3 - 2 * progress);
 
   return landmarkTransitionTo.map((target, index) => {
     const start = landmarkTransitionFrom[index];
-
     if (!start) return { ...target };
 
     return {
@@ -1945,7 +1917,7 @@ function getDisplayedLandmarks(now = performance.now()) {
 }
 
 // =====================================
-// PROCESS LANDMARKS - FAST ADAPTIVE TRACKING
+// PROCESS LANDMARKS
 // =====================================
 
 function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
@@ -1954,9 +1926,7 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
   const now = performance.now();
 
   let interval =
-    previousSampleTime === null
-      ? 1 / 30
-      : sampleTime - previousSampleTime;
+    previousSampleTime === null ? 1 / 30 : sampleTime - previousSampleTime;
 
   if (!Number.isFinite(interval) || interval <= 0 || interval > 0.5) {
     updateLandmarks.filterState = null;
@@ -1966,9 +1936,7 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
   if (!updateLandmarks.filterState ||
       updateLandmarks.filterState.length !== rawLandmarks.length) {
     updateLandmarks.filterState = rawLandmarks.map(point => ({
-      x: point.x,
-      y: point.y,
-      z: point.z
+      x: point.x, y: point.y, z: point.z
     }));
   }
 
@@ -1989,7 +1957,6 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
     const z = state.z + dz * alpha;
 
     updateLandmarks.filterState[index] = { x, y, z };
-
     return { ...target, x, y, z };
   });
 
@@ -2002,7 +1969,6 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
   landmarkTransitionDuration = 15;
 
   smoothLandmarks = filteredLandmarks;
-
   previousRawLandmarks = rawLandmarks.map(point => ({ ...point }));
   previousSampleTime = sampleTime;
 }
@@ -2056,7 +2022,6 @@ window.testPoseOnVideo = async function() {
           elbow: result.landmarks[0][14],
           wrist: result.landmarks[0][16]
         });
-
         console.log("Body detected! Check the Console.");
       } else {
         console.log("No body detected.");
@@ -2069,7 +2034,7 @@ window.testPoseOnVideo = async function() {
 };
 
 // =====================================
-// THROWIT AI - RESPONSIVE POSE OVERLAY
+// RESPONSIVE POSE OVERLAY
 // =====================================
 
 (function setupPoseOverlay() {
@@ -2083,15 +2048,12 @@ window.testPoseOnVideo = async function() {
   }
 
   const ctx = canvas.getContext("2d");
-
   const analysisCanvas = document.createElement("canvas");
   const analysisCtx = analysisCanvas.getContext("2d", { alpha: false });
 
   let animationId = null;
   let fpsFrames = 0;
   let fpsLastTime = performance.now();
-
-  // CANVAS SIZE
 
   function resizeCanvas() {
     if (!video.videoWidth || !video.videoHeight) return;
@@ -2100,12 +2062,9 @@ window.testPoseOnVideo = async function() {
     canvas.height = video.videoHeight;
 
     const scale = Math.min(1, 256 / video.videoWidth);
-
     analysisCanvas.width = Math.round(video.videoWidth * scale);
     analysisCanvas.height = Math.round(video.videoHeight * scale);
   }
-
-  // DRAW ARM
 
   function drawArm(landmarks, shoulderIndex, elbowIndex, wristIndex) {
     const points = [
@@ -2117,21 +2076,9 @@ window.testPoseOnVideo = async function() {
     if (points.some(point => !point || point.visibility < 0.35)) return;
 
     ctx.beginPath();
-
-    ctx.moveTo(
-      points[0].x * canvas.width,
-      points[0].y * canvas.height
-    );
-
-    ctx.lineTo(
-      points[1].x * canvas.width,
-      points[1].y * canvas.height
-    );
-
-    ctx.lineTo(
-      points[2].x * canvas.width,
-      points[2].y * canvas.height
-    );
+    ctx.moveTo(points[0].x * canvas.width, points[0].y * canvas.height);
+    ctx.lineTo(points[1].x * canvas.width, points[1].y * canvas.height);
+    ctx.lineTo(points[2].x * canvas.width, points[2].y * canvas.height);
 
     ctx.strokeStyle = "#39ff14";
     ctx.lineWidth = Math.max(4, canvas.width * 0.006);
@@ -2141,7 +2088,6 @@ window.testPoseOnVideo = async function() {
 
     points.forEach(point => {
       ctx.beginPath();
-
       ctx.arc(
         point.x * canvas.width,
         point.y * canvas.height,
@@ -2149,28 +2095,20 @@ window.testPoseOnVideo = async function() {
         0,
         Math.PI * 2
       );
-
       ctx.fillStyle = "#ffffff";
       ctx.fill();
-
       ctx.strokeStyle = "#39ff14";
       ctx.lineWidth = 3;
       ctx.stroke();
     });
   }
 
-  // CREATE A SCALED BITMAP
-
   function createAnalysisBitmap() {
     const width = analysisCanvas.width;
     const height = analysisCanvas.height;
-
     analysisCtx.drawImage(video, 0, 0, width, height);
-
     return createImageBitmap(analysisCanvas);
   }
-
-  // SEND FRAME TO WORKER
 
   async function analyzeFrame() {
     if (video.paused || video.ended || !analysisCanvas.width) return;
@@ -2182,7 +2120,6 @@ window.testPoseOnVideo = async function() {
     try {
       if (workerReady && poseWorker) {
         workerFramePending = true;
-
         const bitmap = await createAnalysisBitmap();
 
         if (video.paused || video.ended || !workerReady || !poseWorker) {
@@ -2203,24 +2140,14 @@ window.testPoseOnVideo = async function() {
 
       if (workerFailed && fallbackReady) {
         if (now - lastDetectionTime < 1000 / 60) return;
-
         lastDetectionTime = now;
 
         analysisCtx.drawImage(
-          video,
-          0,
-          0,
-          analysisCanvas.width,
-          analysisCanvas.height
+          video, 0, 0, analysisCanvas.width, analysisCanvas.height
         );
 
         const start = performance.now();
-
-        const result = fallbackPoseLandmarker.detectForVideo(
-          analysisCanvas,
-          now
-        );
-
+        const result = fallbackPoseLandmarker.detectForVideo(analysisCanvas, now);
         const analysisTime = performance.now() - start;
 
         if (result.landmarks && result.landmarks.length > 0) {
@@ -2233,8 +2160,6 @@ window.testPoseOnVideo = async function() {
       console.error("ThrowIt frame error:", error);
     }
   }
-
-  // DRAW POSE
 
   function drawPose() {
     if (!video.videoWidth || !video.videoHeight) return;
@@ -2253,8 +2178,6 @@ window.testPoseOnVideo = async function() {
     drawArm(displayedLandmarks, 12, 14, 16);
   }
 
-  // ANIMATION + FPS
-
   function animate() {
     if (video.ended) {
       animationId = null;
@@ -2262,7 +2185,6 @@ window.testPoseOnVideo = async function() {
     }
 
     fpsFrames++;
-
     const currentTime = performance.now();
 
     if (currentTime - fpsLastTime >= 1000) {
@@ -2274,8 +2196,7 @@ window.testPoseOnVideo = async function() {
 
       if (fpsDisplay) {
         let displayText =
-          "FPS: " + throwItRenderFPS +
-          " | AI: " + throwItAIFPS;
+          "FPS: " + throwItRenderFPS + " | AI: " + throwItAIFPS;
 
         if (throwItAverageAI > 0) {
           displayText += " | AI time: " + throwItAverageAI.toFixed(1) + "ms";
@@ -2289,22 +2210,16 @@ window.testPoseOnVideo = async function() {
     }
 
     if (!video.paused) analyzeFrame();
-
     drawPose();
-
     animationId = requestAnimationFrame(animate);
   }
-
-  // VIDEO EVENTS
 
   video.addEventListener("loadedmetadata", resizeCanvas);
 
   video.addEventListener("play", function() {
     if (animationId !== null) cancelAnimationFrame(animationId);
-
     fpsFrames = 0;
     fpsLastTime = performance.now();
-
     animationId = requestAnimationFrame(animate);
   });
 
@@ -2313,7 +2228,6 @@ window.testPoseOnVideo = async function() {
       cancelAnimationFrame(animationId);
       animationId = null;
     }
-
     drawPose();
   });
 
@@ -2321,27 +2235,23 @@ window.testPoseOnVideo = async function() {
     smoothLandmarks = null;
     previousRawLandmarks = null;
     previousSampleTime = null;
-
     updateLandmarks.filterState = null;
-
     landmarkTransitionFrom = null;
     landmarkTransitionTo = null;
     landmarkTransitionStart = 0;
-
     lastDetectionTime = 0;
 
     drawPose();
-
     if (!video.paused) analyzeFrame();
   });
 
   window.addEventListener("resize", resizeCanvas);
-
   console.log("ThrowIt responsive pose overlay ready!");
 })();
 
 // =====================================
-// START WORKER
+// STARTUP
 // =====================================
 
+createDartbotSelection();
 initializeThrowItWorker();
