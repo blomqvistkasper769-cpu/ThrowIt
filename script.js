@@ -641,22 +641,10 @@ window.testPoseOnVideo = function() {
           const delay = Math.max(0, currentVideoTime - sampleTime);
 
           if (interval > 0.001) {
-            // Stronger movement prediction.
-          // Movement prediction
-const prediction = Math.min(
-  5.0,
-  (delay / interval) * 5.0
-);
-
-newLandmarks.forEach((point, index) => {
-  const previous = previousRawLandmarks[index];
-
-  if (!previous) return;
-
-  point.x += (point.x - previous.x) * prediction;
-  point.y += (point.y - previous.y) * prediction;
-  point.z += (point.z - previous.z) * prediction;
-});
+            const prediction = Math.min(
+              5.0,
+              (delay / interval) * 5.0
+            );
 
             newLandmarks.forEach((point, index) => {
               const previous = previousRawLandmarks[index];
