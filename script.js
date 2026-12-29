@@ -585,3 +585,161 @@ window.testPoseOnVideo = async function () {
     console.error("Pose test failed:", error);
   }
 };
+
+// =====================================
+// THROWIT - LIVE AI SKELETON OVERLAY
+// =====================================
+
+(function setupPoseOverlay() {
+  const video = document.getElementById("sidePreview");
+  const canvas = document.getElementById("poseCanvas");
+  const wrapper = document.getElementById("poseWrapper");
+
+  if (!video || !canvas || !wrapper) {
+    console.error("Pose overlay elements missing.");
+    return;
+  }
+
+  const ctx = canvas.getContext("2d");
+
+  let animationId = null;
+  let lastDetectionTime = 0;
+
+  // Prepare canvas size to match the video.
+  function resizeCanvas() {
+    if (!video.videoWidth || !video.videoHeight) return;
+
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+  }
+
+  // Draw one arm using shoulder, elbow and wrist.
+  function drawArm(landmarks, shoulderIndex, elbowIndex, wristIndex) {
+    const shoulder = landmarks[shoulderIndex];
+    const elbow = landmarks[elbowIndex];
+    const wrist = landmarks[wristIndex];
+
+    if (!shoulder || !elbow || !wrist) return;
+
+    if (
+      shoulder.visibility < 0.35 ||
+      elbow.visibility < 0.35 ||
+      wrist.visibility < 0.35
+    ) return;
+
+    const points = [shoulder, elbow, wrist];
+
+    // Draw connecting lines.
+    ctx.beginPath();
+    ctx.moveTo(
+      shoulder.x * canvas.width,
+      shoulder.y * canvas.height
+    );
+
+    ctx.lineTo(
+      elbow.x * canvas.width,
+      elbow.y * canvas.height
+    );
+
+    ctx.lineTo(
+      wrist.x * canvas.width,
+      wrist.y * canvas.height
+    );
+
+    ctx.strokeStyle = "#39ff14";
+    ctx.lineWidth = Math.max(4, canvas.width * 0.006);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.stroke();
+
+    // Draw the three joint points.
+    points.forEach(point => {
+      ctx.beginPath();
+      ctx.arc(
+        point.x * canvas.width,
+        point.y * canvas.height,
+        Math.max(6, canvas.width * 0.009),
+        0,
+        Math.PI * 2
+      );
+
+      ctx.fillStyle = "#ffffff";
+      ctx.fill();
+
+      ctx.strokeStyle = "#39ff14";
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    });
+  }
+
+  // Detect and draw the body.
+  function drawPose() {
+    if (!window.throwItPoseLandmarker) return;
+
+    if (!video.videoWidth || !video.videoHeight) return;
+
+    resizeCanvas();
+
+    const now = performance.now();
+
+    // Limit AI processing to about 15 frames per second.
+    if (now - lastDetectionTime < 66) return;
+
+    lastDetectionTime = now;
+
+    try {
+      const result =
+        window.throwItPoseLandmarker.detectForVideo(video, now);
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      const landmarks = result.landmarks?.[0];
+
+      if (!landmarks) return;
+
+      // Draw both arms so either throwing hand can be tracked.
+      drawArm(landmarks, 11, 13, 15);
+      drawArm(landmarks, 12, 14, 16);
+
+    } catch (error) {
+      console.error("Pose drawing error:", error);
+    }
+  }
+
+  // Keep the skeleton updated while the video plays.
+  function animate() {
+    if (video.paused || video.ended) {
+      animationId = null;
+      return;
+    }
+
+    drawPose();
+
+    animationId = requestAnimationFrame(animate);
+  }
+
+  video.addEventListener("loadedmetadata", resizeCanvas);
+
+  video.addEventListener("play", function() {
+    if (animationId !== null) {
+      cancelAnimationFrame(animationId);
+    }
+
+    animationId = requestAnimationFrame(animate);
+  });
+
+  video.addEventListener("pause", function() {
+    if (animationId !== null) {
+      cancelAnimationFrame(animationId);
+      animationId = null;
+    }
+
+    drawPose();
+  });
+
+  video.addEventListener("seeked", drawPose);
+
+  window.addEventListener("resize", resizeCanvas);
+
+  console.log("ThrowIt pose overlay ready!");
+})();
