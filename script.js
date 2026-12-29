@@ -612,7 +612,7 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
       ? 0
       : sampleTime - previousSampleTime;
 
-  // Predict where the arm is moving.
+  // Predict movement, but reduce prediction for tiny movements.
   if (
     previousRawLandmarks &&
     interval > 0.001 &&
@@ -630,7 +630,7 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
       playbackDelay
     );
 
-    const prediction = Math.min(
+    const basePrediction = Math.min(
       0.95,
       (delay / interval) * 0.95
     );
@@ -640,9 +640,26 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
 
       if (!previous) return;
 
-      point.x += (point.x - previous.x) * prediction;
-      point.y += (point.y - previous.y) * prediction;
-      point.z += (point.z - previous.z) * prediction;
+      const dx = point.x - previous.x;
+      const dy = point.y - previous.y;
+      const dz = point.z - previous.z;
+
+      const movement = Math.sqrt(
+        dx * dx + dy * dy + dz * dz
+      );
+
+      // Keep full prediction for clear movement.
+      // Reduce it for tiny movements that are likely to be jitter.
+      const movementFactor = Math.min(
+        1,
+        Math.max(0, movement / 0.012)
+      );
+
+      const prediction = basePrediction * movementFactor;
+
+      point.x += dx * prediction;
+      point.y += dy * prediction;
+      point.z += dz * prediction;
     });
   }
 
@@ -663,14 +680,14 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
     let alpha;
 
     if (movement > 0.035) {
-  alpha = 0.96;
-} else if (movement > 0.015) {
-  alpha = 0.90;
-} else if (movement > 0.006) {
-  alpha = 0.72;
-} else {
-  alpha = 0.48;
-}
+      alpha = 0.96;
+    } else if (movement > 0.015) {
+      alpha = 0.90;
+    } else if (movement > 0.006) {
+      alpha = 0.72;
+    } else {
+      alpha = 0.48;
+    }
 
     return {
       ...target,
