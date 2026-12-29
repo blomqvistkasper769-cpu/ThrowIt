@@ -1,3 +1,4 @@
+
 // =====================================
 // THROWIT - MAIN JAVASCRIPT
 // =====================================
@@ -411,19 +412,103 @@ window.saveThrowClip = function() {
 };
 
 // =====================================
-// THROWIT AI - MAIN THREAD
+// THROWIT AI - WORKER STATE
 // =====================================
 
-let throwItPoseLandmarker = null;
+let poseWorker = null;
+let workerReady = false;
+let workerFailed = false;
+let workerFramePending = false;
+
 let smoothLandmarks = null;
 let previousRawLandmarks = null;
 let previousSampleTime = null;
-let lastDetectionTime = 0;
-let poseReady = false;
 
-async function initializeThrowItAI() {
+let fallbackPoseLandmarker = null;
+let fallbackReady = false;
+let fallbackLoading = false;
+
+let lastDetectionTime = 0;
+
+// =====================================
+// WORKER INITIALIZATION
+// =====================================
+
+function initializeThrowItWorker() {
   try {
-    console.log("ThrowIt AI is loading...");
+    poseWorker = new Worker("./pose-worker.js", {
+      type: "module"
+    });
+
+    poseWorker.onmessage = function(event) {
+      const data = event.data;
+
+      if (data.type === "loading") {
+        console.log("ThrowIt AI worker is loading...");
+      }
+
+      if (data.type === "ready") {
+        workerReady = true;
+        workerFailed = false;
+
+        console.log("SUCCESS: ThrowIt AI worker ready!");
+      }
+
+      if (data.type === "result") {
+        workerFramePending = false;
+
+        if (data.landmarks) {
+          updateLandmarks(
+            data.landmarks,
+            data.videoTime,
+            data.analysisTime
+          );
+        }
+      }
+
+      if (data.type === "error") {
+        console.error("ThrowIt worker error:", data.message);
+
+        if (!workerReady) {
+          workerFailed = true;
+          initializeFallbackAI();
+        }
+
+        workerFramePending = false;
+      }
+    };
+
+    poseWorker.onerror = function(error) {
+      console.error("Worker could not run:", error);
+
+      workerFailed = true;
+      workerReady = false;
+      workerFramePending = false;
+
+      initializeFallbackAI();
+    };
+
+    poseWorker.postMessage({ type: "init" });
+
+  } catch (error) {
+    console.error("Worker creation failed:", error);
+
+    workerFailed = true;
+    initializeFallbackAI();
+  }
+}
+
+// =====================================
+// FALLBACK AI
+// =====================================
+
+async function initializeFallbackAI() {
+  if (fallbackLoading || fallbackReady) return;
+
+  fallbackLoading = true;
+
+  try {
+    console.log("Loading fallback AI on main thread...");
 
     await window.ThrowItPoseReady;
 
@@ -435,7 +520,7 @@ async function initializeThrowItAI() {
       "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
     );
 
-    throwItPoseLandmarker =
+    fallbackPoseLandmarker =
       await window.ThrowItPose.PoseLandmarker.createFromOptions(
         vision,
         {
@@ -449,23 +534,92 @@ async function initializeThrowItAI() {
         }
       );
 
-    window.throwItPoseLandmarker = throwItPoseLandmarker;
-    poseReady = true;
+    fallbackReady = true;
 
-    console.log("SUCCESS: ThrowIt AI model loaded!");
+    console.log("SUCCESS: ThrowIt fallback AI ready!");
 
   } catch (error) {
-    console.error("ThrowIt AI loading error:", error);
+    console.error("Fallback AI loading error:", error);
+
+  } finally {
+    fallbackLoading = false;
   }
 }
 
-initializeThrowItAI();
+// =====================================
+// PROCESS LANDMARKS
+// =====================================
+
+function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
+  if (!rawLandmarks) return;
+
+  const newLandmarks = rawLandmarks.map(point => ({
+    ...point
+  }));
+
+  if (previousRawLandmarks && previousSampleTime !== null) {
+    const interval = sampleTime - previousSampleTime;
+    const delay = (analysisTime / 1000);
+
+    if (interval > 0.001) {
+      const prediction = Math.min(
+        1.3,
+        (delay / interval) * 1.05
+      );
+
+      newLandmarks.forEach((point, index) => {
+        const previous = previousRawLandmarks[index];
+
+        if (!previous) return;
+
+        point.x += (point.x - previous.x) * prediction;
+        point.y += (point.y - previous.y) * prediction;
+        point.z += (point.z - previous.z) * prediction;
+      });
+    }
+  }
+
+  if (!smoothLandmarks) {
+    smoothLandmarks = newLandmarks.map(point => ({ ...point }));
+
+  } else {
+    smoothLandmarks = newLandmarks.map((target, index) => {
+      const previous = smoothLandmarks[index];
+
+      if (!previous) return { ...target };
+
+      const dx = target.x - previous.x;
+      const dy = target.y - previous.y;
+      const movement = Math.sqrt(dx * dx + dy * dy);
+
+      let alpha;
+
+      if (movement > 0.025) {
+        alpha = 0.97;
+      } else if (movement > 0.008) {
+        alpha = 0.75;
+      } else {
+        alpha = 0.45;
+      }
+
+      return {
+        ...target,
+        x: previous.x + dx * alpha,
+        y: previous.y + dy * alpha,
+        z: previous.z + (target.z - previous.z) * alpha
+      };
+    });
+  }
+
+  previousRawLandmarks = rawLandmarks.map(point => ({ ...point }));
+  previousSampleTime = sampleTime;
+}
 
 // =====================================
 // TEST AI ON VIDEO
 // =====================================
 
-window.testPoseOnVideo = function() {
+window.testPoseOnVideo = async function() {
   const video = document.getElementById("sidePreview");
 
   if (!video || !video.src || video.readyState < 2) {
@@ -473,27 +627,43 @@ window.testPoseOnVideo = function() {
     return;
   }
 
-  if (!poseReady) {
+  if (!workerReady && !fallbackReady) {
     alert("AI model is still loading. Please wait.");
     return;
   }
 
   try {
-    const result = throwItPoseLandmarker.detectForVideo(
-      video,
-      performance.now()
-    );
+    const bitmap = await createImageBitmap(video);
 
-    if (result.landmarks && result.landmarks.length > 0) {
-      console.table({
-        shoulder: result.landmarks[0][12],
-        elbow: result.landmarks[0][14],
-        wrist: result.landmarks[0][16]
-      });
+    if (workerReady && poseWorker) {
+      poseWorker.postMessage({
+        type: "frame",
+        bitmap,
+        timestamp: performance.now(),
+        videoTime: video.currentTime
+      }, [bitmap]);
 
-      alert("Body detected! Check the Console.");
-    } else {
-      alert("No body detected. Try another video frame.");
+      console.log("Test frame sent to ThrowIt worker.");
+      return;
+    }
+
+    if (fallbackReady) {
+      const result = fallbackPoseLandmarker.detectForVideo(
+        video,
+        performance.now()
+      );
+
+      if (result.landmarks && result.landmarks.length > 0) {
+        console.table({
+          shoulder: result.landmarks[0][12],
+          elbow: result.landmarks[0][14],
+          wrist: result.landmarks[0][16]
+        });
+
+        alert("Body detected! Check the Console.");
+      } else {
+        alert("No body detected.");
+      }
     }
 
   } catch (error) {
@@ -524,26 +694,28 @@ window.testPoseOnVideo = function() {
 
   let animationId = null;
 
-  // FPS measurement
   let fpsFrames = 0;
   let fpsLastTime = performance.now();
 
-  // Analyze every other animation frame
-  let skipAnalysisFrame = false;
+  // =====================================
+  // CANVAS SIZE
+  // =====================================
 
   function resizeCanvas() {
     if (!video.videoWidth || !video.videoHeight) return;
 
-    // Full resolution for the visible overlay
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
-    // Smaller image for AI analysis to reduce CPU workload
     const scale = Math.min(1, 320 / video.videoWidth);
 
     analysisCanvas.width = Math.round(video.videoWidth * scale);
     analysisCanvas.height = Math.round(video.videoHeight * scale);
   }
+
+  // =====================================
+  // DRAW ARM
+  // =====================================
 
   function drawArm(landmarks, shoulderIndex, elbowIndex, wristIndex) {
     const points = [
@@ -599,15 +771,20 @@ window.testPoseOnVideo = function() {
     });
   }
 
-  function analyzeFrame() {
+  // =====================================
+  // SEND FRAME TO WORKER
+  // =====================================
+
+  async function analyzeFrame() {
     if (
-      !poseReady ||
       video.paused ||
       video.ended ||
       !analysisCanvas.width
     ) {
       return;
     }
+
+    if (workerFramePending) return;
 
     const now = performance.now();
 
@@ -616,9 +793,6 @@ window.testPoseOnVideo = function() {
     lastDetectionTime = now;
 
     try {
-      const start = performance.now();
-      const sampleTime = video.currentTime;
-
       analysisCtx.drawImage(
         video,
         0,
@@ -627,83 +801,58 @@ window.testPoseOnVideo = function() {
         analysisCanvas.height
       );
 
-      const result = throwItPoseLandmarker.detectForVideo(
-        analysisCanvas,
-        now
-      );
+      const sampleTime = video.currentTime;
 
-      const analysisTime = performance.now() - start;
+      if (workerReady && poseWorker) {
+        workerFramePending = true;
 
-      if (result.landmarks && result.landmarks.length > 0) {
-        const newLandmarks = result.landmarks[0].map(point => ({
-          ...point
-        }));
+        const bitmap = await createImageBitmap(analysisCanvas);
 
-        if (previousRawLandmarks && previousSampleTime !== null) {
-          const interval = sampleTime - previousSampleTime;
-          const delay = (analysisTime / 1000) * video.playbackRate;
-
-          if (interval > 0.001) {
-            const prediction = Math.min(
-              1.3,
-              (delay / interval) * 1.05
-            );
-
-            newLandmarks.forEach((point, index) => {
-              const previous = previousRawLandmarks[index];
-
-              if (!previous) return;
-
-              point.x += (point.x - previous.x) * prediction;
-              point.y += (point.y - previous.y) * prediction;
-              point.z += (point.z - previous.z) * prediction;
-            });
-          }
+        if (video.paused || video.ended) {
+          bitmap.close();
+          workerFramePending = false;
+          return;
         }
 
-        // ADAPTIVE LANDMARK SMOOTHING
+        poseWorker.postMessage({
+          type: "frame",
+          bitmap,
+          timestamp: performance.now(),
+          videoTime: sampleTime
+        }, [bitmap]);
 
-        if (!smoothLandmarks) {
-          smoothLandmarks = newLandmarks.map(point => ({ ...point }));
-        } else {
-          smoothLandmarks = newLandmarks.map((target, index) => {
-            const previous = smoothLandmarks[index];
+        return;
+      }
 
-            if (!previous) return { ...target };
+      // Fallback if the worker fails
+      if (workerFailed && fallbackReady) {
+        const start = performance.now();
 
-            const dx = target.x - previous.x;
-            const dy = target.y - previous.y;
-            const movement = Math.sqrt(dx * dx + dy * dy);
+        const result = fallbackPoseLandmarker.detectForVideo(
+          analysisCanvas,
+          now
+        );
 
-            let alpha;
+        const analysisTime = performance.now() - start;
 
-            if (movement > 0.025) {
-              alpha = 0.97;
-            } else if (movement > 0.008) {
-              alpha = 0.75;
-            } else {
-              alpha = 0.45;
-            }
-
-            return {
-              ...target,
-              x: previous.x + dx * alpha,
-              y: previous.y + dy * alpha,
-              z: previous.z + (target.z - previous.z) * alpha
-            };
-          });
+        if (result.landmarks && result.landmarks.length > 0) {
+          updateLandmarks(
+            result.landmarks[0],
+            sampleTime,
+            analysisTime
+          );
         }
-
-        previousRawLandmarks =
-          result.landmarks[0].map(point => ({ ...point }));
-
-        previousSampleTime = sampleTime;
       }
 
     } catch (error) {
-      console.error("ThrowIt AI analysis error:", error);
+      workerFramePending = false;
+      console.error("ThrowIt frame error:", error);
     }
   }
+
+  // =====================================
+  // DRAW POSE
+  // =====================================
 
   function drawPose() {
     if (!video.videoWidth || !video.videoHeight) return;
@@ -724,7 +873,7 @@ window.testPoseOnVideo = function() {
   }
 
   // =====================================
-  // ANIMATION + FPS COUNTER
+  // ANIMATION + FPS
   // =====================================
 
   function animate() {
@@ -753,19 +902,17 @@ window.testPoseOnVideo = function() {
     }
 
     if (!video.paused) {
-      // Run AI analysis on every other animation frame.
-      // Continue drawing the last detected pose between analyses.
-      if (!skipAnalysisFrame) {
-        analyzeFrame();
-      }
-
-      skipAnalysisFrame = !skipAnalysisFrame;
+      analyzeFrame();
     }
 
     drawPose();
 
     animationId = requestAnimationFrame(animate);
   }
+
+  // =====================================
+  // VIDEO EVENTS
+  // =====================================
 
   video.addEventListener("loadedmetadata", resizeCanvas);
 
@@ -776,7 +923,6 @@ window.testPoseOnVideo = function() {
 
     fpsFrames = 0;
     fpsLastTime = performance.now();
-    skipAnalysisFrame = false;
 
     animationId = requestAnimationFrame(animate);
   });
@@ -794,8 +940,8 @@ window.testPoseOnVideo = function() {
     smoothLandmarks = null;
     previousRawLandmarks = null;
     previousSampleTime = null;
+
     lastDetectionTime = 0;
-    skipAnalysisFrame = false;
 
     drawPose();
 
@@ -808,3 +954,9 @@ window.testPoseOnVideo = function() {
 
   console.log("ThrowIt responsive pose overlay ready!");
 })();
+
+// =====================================
+// START WORKER
+// =====================================
+
+initializeThrowItWorker();
