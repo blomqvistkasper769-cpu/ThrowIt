@@ -113,6 +113,10 @@ window.ThrowItPoseReady = (async () => {
   console.log("MediaPipe loaded:", typeof FilesetResolver);
   return true;
 })();
+  window.ThrowItPoseReady.then(() => {
+  window.checkPoseEngine?.();
+  window.testPoseModel?.();
+});
 </script>
 
 <script src="script.js"></script>
