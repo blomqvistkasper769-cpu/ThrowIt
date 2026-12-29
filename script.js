@@ -600,6 +600,7 @@ function getDisplayedLandmarks(now = performance.now()) {
 // PROCESS LANDMARKS - RESPONSIVE FILTER
 // =====================================
 
+
 function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
   if (!rawLandmarks || !Number.isFinite(sampleTime)) return;
 
@@ -612,16 +613,27 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
       ? 0
       : sampleTime - previousSampleTime;
 
+  // Predict where the arm is moving.
   if (
     previousRawLandmarks &&
     interval > 0.001 &&
     interval < 0.5
   ) {
-    const delay = Math.max(0, analysisTime / 1000);
+    const activeVideo = document.getElementById("sidePreview");
+
+    const playbackDelay =
+      activeVideo && !activeVideo.paused
+        ? Math.max(0, activeVideo.currentTime - sampleTime)
+        : 0;
+
+    const delay = Math.max(
+      analysisTime / 1000,
+      playbackDelay
+    );
 
     const prediction = Math.min(
-      0.55,
-      (delay / interval) * 0.55
+      0.85,
+      (delay / interval) * 0.85
     );
 
     newLandmarks.forEach((point, index) => {
@@ -634,6 +646,61 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
       point.z += (point.z - previous.z) * prediction;
     });
   }
+
+  const now = performance.now();
+  const currentlyDisplayed = getDisplayedLandmarks(now);
+
+  const filteredLandmarks = newLandmarks.map((target, index) => {
+    const previous = smoothLandmarks
+      ? smoothLandmarks[index]
+      : null;
+
+    if (!previous) return { ...target };
+
+    const dx = target.x - previous.x;
+    const dy = target.y - previous.y;
+    const movement = Math.sqrt(dx * dx + dy * dy);
+
+    let alpha;
+
+    if (movement > 0.035) {
+      alpha = 0.99;
+    } else if (movement > 0.015) {
+      alpha = 0.94;
+    } else if (movement > 0.006) {
+      alpha = 0.82;
+    } else {
+      alpha = 0.65;
+    }
+
+    return {
+      ...target,
+      x: previous.x + dx * alpha,
+      y: previous.y + dy * alpha,
+      z: previous.z + (target.z - previous.z) * alpha
+    };
+  });
+
+  landmarkTransitionFrom = currentlyDisplayed
+    ? currentlyDisplayed.map(point => ({ ...point }))
+    : filteredLandmarks.map(point => ({ ...point }));
+
+  landmarkTransitionTo = filteredLandmarks.map(point => ({
+    ...point
+  }));
+
+  landmarkTransitionStart = now;
+
+  landmarkTransitionDuration = interval > 0
+    ? Math.max(15, Math.min(35, interval * 1000 * 0.25))
+    : 20;
+
+  smoothLandmarks = filteredLandmarks;
+
+  previousRawLandmarks = rawLandmarks.map(point => ({ ...point }));
+  previousSampleTime = sampleTime;
+}
+
 
   const now = performance.now();
   const currentlyDisplayed = getDisplayedLandmarks(now);
