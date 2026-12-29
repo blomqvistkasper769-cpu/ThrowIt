@@ -424,11 +424,10 @@ let smoothLandmarks = null;
 let previousRawLandmarks = null;
 let previousSampleTime = null;
 
-// Smooth movement between worker results
 let landmarkTransitionFrom = null;
 let landmarkTransitionTo = null;
 let landmarkTransitionStart = 0;
-let landmarkTransitionDuration = 80;
+let landmarkTransitionDuration = 20;
 
 let fallbackPoseLandmarker = null;
 let fallbackReady = false;
@@ -568,7 +567,6 @@ function getDisplayedLandmarks(now = performance.now()) {
     Math.min(1, elapsed / landmarkTransitionDuration)
   );
 
-  // Smoothstep easing: avoids sudden starts and stops
   const eased = progress * progress * (3 - 2 * progress);
 
   return landmarkTransitionTo.map((target, index) => {
@@ -586,7 +584,7 @@ function getDisplayedLandmarks(now = performance.now()) {
 }
 
 // =====================================
-// PROCESS LANDMARKS
+// PROCESS LANDMARKS - RESPONSIVE FILTER
 // =====================================
 
 function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
@@ -601,8 +599,7 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
       ? 0
       : sampleTime - previousSampleTime;
 
-  // Small prediction to compensate for worker processing delay.
-  // Keep this low to prevent the points from jumping ahead.
+  // Slightly stronger prediction to compensate for AI processing delay.
   if (
     previousRawLandmarks &&
     interval > 0.001 &&
@@ -611,8 +608,8 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
     const delay = Math.max(0, analysisTime / 1000);
 
     const prediction = Math.min(
-      0.35,
-      (delay / interval) * 0.35
+      0.55,
+      (delay / interval) * 0.55
     );
 
     newLandmarks.forEach((point, index) => {
@@ -626,7 +623,6 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
     });
   }
 
-  // Start the next transition from the position currently being displayed.
   const now = performance.now();
   const currentlyDisplayed = getDisplayedLandmarks(now);
 
@@ -641,15 +637,18 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
     const dy = target.y - previous.y;
     const movement = Math.sqrt(dx * dx + dy * dy);
 
-    // Less aggressive filtering during fast movement.
+    // Fast movements get almost no smoothing.
+    // Slow movements remain stable.
     let alpha;
 
-    if (movement > 0.025) {
-      alpha = 0.72;
-    } else if (movement > 0.008) {
-      alpha = 0.52;
+    if (movement > 0.035) {
+      alpha = 0.96;
+    } else if (movement > 0.015) {
+      alpha = 0.85;
+    } else if (movement > 0.006) {
+      alpha = 0.65;
     } else {
-      alpha = 0.36;
+      alpha = 0.42;
     }
 
     return {
@@ -670,11 +669,10 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
 
   landmarkTransitionStart = now;
 
-  // Match transition duration to the time between analyzed video frames.
-  // Keep it short enough to avoid excessive delay.
+  // Short transitions reduce visible lag.
   landmarkTransitionDuration = interval > 0
-    ? Math.max(45, Math.min(110, interval * 1000))
-    : 70;
+    ? Math.max(15, Math.min(35, interval * 1000 * 0.25))
+    : 20;
 
   smoothLandmarks = filteredLandmarks;
 
@@ -860,7 +858,7 @@ window.testPoseOnVideo = async function() {
 
     const now = performance.now();
 
-    // Keep analysis frequency at a maximum of 20 frames per second.
+    // Maximum 20 AI analyses per second.
     if (now - lastDetectionTime < 50) return;
 
     lastDetectionTime = now;
@@ -902,7 +900,6 @@ window.testPoseOnVideo = async function() {
         return;
       }
 
-      // Fallback if the worker fails
       if (workerFailed && fallbackReady) {
         const start = performance.now();
 
