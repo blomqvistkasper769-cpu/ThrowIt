@@ -638,8 +638,7 @@ window.testPoseOnVideo = function() {
 
         if (previousRawLandmarks && previousSampleTime !== null) {
           const interval = sampleTime - previousSampleTime;
-          const currentVideoTime = video.currentTime;
-          const delay = Math.max(0, currentVideoTime - sampleTime);
+          const delay = (analysisTime / 1000) * video.playbackRate;
 
           if (interval > 0.001) {
             const prediction = Math.min(
