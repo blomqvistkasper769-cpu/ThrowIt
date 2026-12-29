@@ -413,115 +413,53 @@ window.saveThrowClip = function() {
 };
 
 // =====================================
-// THROWIT AI - WEB WORKER
+// THROWIT AI - MAIN THREAD
 // =====================================
 
-const poseWorker = new Worker("./pose-worker.js");
-
-let workerReady = false;
-let workerBusy = false;
-
+let throwItPoseLandmarker = null;
 let smoothLandmarks = null;
-let displayedLandmarks = null;
-let targetLandmarks = null;
-let previousLandmarks = null;
-
 let lastDetectionTime = 0;
 let lastPerformanceLog = 0;
-let pendingPoseTest = false;
+let poseReady = false;
 
-poseWorker.onmessage = function(event) {
-  const data = event.data;
-
-  if (data.type === "loading") {
-    console.log("ThrowIt AI is loading...");
-  }
-
-  if (data.type === "ready") {
-    workerReady = true;
-    console.log("SUCCESS: ThrowIt AI worker ready!");
-  }
-
-  if (data.type === "error") {
-    workerBusy = false;
-    console.error("ThrowIt AI error:", data.message);
-  }
-
-  if (data.type === "result") {
-    workerBusy = false;
-
-    if (data.landmarks) {
-      previousLandmarks = targetLandmarks;
-      targetLandmarks = data.landmarks;
-      smoothLandmarks = data.landmarks;
-
-      if (pendingPoseTest) {
-        console.table({
-          shoulder: data.landmarks[12],
-          elbow: data.landmarks[14],
-          wrist: data.landmarks[16]
-        });
-
-        alert("Body detected! Check the Console.");
-        pendingPoseTest = false;
-      }
-    }
-
-    const now = performance.now();
-
-    if (now - lastPerformanceLog >= 2000) {
-      console.log(
-        "ThrowIt AI analysis:",
-        Number(data.analysisTime).toFixed(1),
-        "ms"
-      );
-
-      lastPerformanceLog = now;
-    }
-  }
-};
-
-poseWorker.onerror = function(error) {
-  workerBusy = false;
-  console.error("ThrowIt worker failed:", error);
-};
-
-poseWorker.postMessage({ type: "init" });
-
-// =====================================
-// SEND VIDEO FRAME TO WORKER
-// =====================================
-
-async function sendPoseFrame(video, force = false) {
-  if (!workerReady || workerBusy) return;
-
-  if (!force && performance.now() - lastDetectionTime < 120) {
-    return;
-  }
-
-  workerBusy = true;
-  lastDetectionTime = performance.now();
-
+async function initializeThrowItAI() {
   try {
-    const bitmap = await createImageBitmap(video);
+    console.log("ThrowIt AI is loading...");
 
-    poseWorker.postMessage({
-      type: "frame",
-      bitmap: bitmap,
-      timestamp: performance.now()
-    }, [bitmap]);
+    const vision = await FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+    );
+
+    throwItPoseLandmarker = await PoseLandmarker.createFromOptions(
+      vision,
+      {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+          delegate: "CPU"
+        },
+        runningMode: "VIDEO",
+        numPoses: 1
+      }
+    );
+
+    window.throwItPoseLandmarker = throwItPoseLandmarker;
+    poseReady = true;
+
+    console.log("SUCCESS: ThrowIt AI model loaded!");
 
   } catch (error) {
-    workerBusy = false;
-    console.error("Could not send video frame:", error);
+    console.error("ThrowIt AI loading error:", error);
   }
 }
+
+initializeThrowItAI();
 
 // =====================================
 // TEST AI ON VIDEO
 // =====================================
 
-window.testPoseOnVideo = async function() {
+window.testPoseOnVideo = function() {
   const video = document.getElementById("sidePreview");
 
   if (!video || !video.src || video.readyState < 2) {
@@ -529,18 +467,31 @@ window.testPoseOnVideo = async function() {
     return;
   }
 
-  if (!workerReady) {
+  if (!poseReady) {
     alert("AI model is still loading. Please wait.");
     return;
   }
 
-  if (workerBusy) {
-    alert("AI is currently analyzing a frame. Please try again.");
-    return;
-  }
+  try {
+    const result = throwItPoseLandmarker.detectForVideo(
+      video,
+      performance.now()
+    );
 
-  pendingPoseTest = true;
-  await sendPoseFrame(video, true);
+    if (result.landmarks && result.landmarks.length > 0) {
+      console.table({
+        shoulder: result.landmarks[0][12],
+        elbow: result.landmarks[0][14],
+        wrist: result.landmarks[0][16]
+      });
+
+      alert("Body detected! Check the Console.");
+    } else {
+      alert("No body detected. Try another video frame.");
+    }
+  } catch (error) {
+    console.error("Pose test failed:", error);
+  }
 };
 
 // =====================================
@@ -558,8 +509,8 @@ window.testPoseOnVideo = async function() {
   }
 
   const ctx = canvas.getContext("2d");
-
   let animationId = null;
+  let detecting = false;
 
   function resizeCanvas() {
     if (!video.videoWidth || !video.videoHeight) return;
@@ -622,6 +573,73 @@ window.testPoseOnVideo = async function() {
     });
   }
 
+  function analyzeFrame() {
+    if (!poseReady || detecting || video.paused || video.ended) {
+      return;
+    }
+
+    const now = performance.now();
+
+    if (now - lastDetectionTime < 120) return;
+
+    detecting = true;
+    lastDetectionTime = now;
+
+    try {
+      const start = performance.now();
+
+      const result = throwItPoseLandmarker.detectForVideo(
+        video,
+        now
+      );
+
+      const analysisTime = performance.now() - start;
+
+      if (result.landmarks && result.landmarks.length > 0) {
+        const newLandmarks = result.landmarks[0];
+
+        if (!smoothLandmarks) {
+          smoothLandmarks = newLandmarks.map(point => ({ ...point }));
+        } else {
+          smoothLandmarks = newLandmarks.map((target, index) => {
+            const previous = smoothLandmarks[index];
+
+            if (!previous) return { ...target };
+
+            const movement = Math.hypot(
+              target.x - previous.x,
+              target.y - previous.y
+            );
+
+            const alpha = Math.min(1, 0.95 + movement * 2);
+
+            return {
+              ...target,
+              x: previous.x + (target.x - previous.x) * alpha,
+              y: previous.y + (target.y - previous.y) * alpha,
+              z: previous.z + (target.z - previous.z) * alpha
+            };
+          });
+        }
+      }
+
+      if (now - lastPerformanceLog >= 2000) {
+        console.log(
+          "ThrowIt AI analysis:",
+          analysisTime.toFixed(1),
+          "ms"
+        );
+
+        lastPerformanceLog = now;
+      }
+
+    } catch (error) {
+      console.error("ThrowIt AI analysis error:", error);
+    }
+
+    detecting = false;
+  }
+
   function drawPose() {
     if (!video.videoWidth || !video.videoHeight) return;
 
@@ -634,27 +652,10 @@ window.testPoseOnVideo = async function() {
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    if (!targetLandmarks) return;
+    if (!smoothLandmarks) return;
 
-    if (!displayedLandmarks) {
-      displayedLandmarks = targetLandmarks.map(point => ({ ...point }));
-    }
-
-    displayedLandmarks = displayedLandmarks.map((previous, index) => {
-      const target = targetLandmarks[index];
-
-      if (!target) return previous;
-
-      return {
-        ...target,
-        x: previous.x + (target.x - previous.x) * 0.18,
-        y: previous.y + (target.y - previous.y) * 0.18,
-        z: previous.z + (target.z - previous.z) * 0.18
-      };
-    });
-
-    drawArm(displayedLandmarks, 11, 13, 15);
-    drawArm(displayedLandmarks, 12, 14, 16);
+    drawArm(smoothLandmarks, 11, 13, 15);
+    drawArm(smoothLandmarks, 12, 14, 16);
   }
 
   function animate() {
@@ -664,7 +665,7 @@ window.testPoseOnVideo = async function() {
     }
 
     if (!video.paused) {
-      sendPoseFrame(video);
+      analyzeFrame();
     }
 
     drawPose();
@@ -693,19 +694,15 @@ window.testPoseOnVideo = async function() {
 
   video.addEventListener("seeked", function() {
     smoothLandmarks = null;
-    displayedLandmarks = null;
-    targetLandmarks = null;
-    previousLandmarks = null;
     lastDetectionTime = 0;
-
     drawPose();
 
     if (!video.paused) {
-      sendPoseFrame(video, true);
+      analyzeFrame();
     }
   });
 
   window.addEventListener("resize", resizeCanvas);
 
-  console.log("ThrowIt worker-based pose overlay ready!");
+  console.log("ThrowIt main-thread pose overlay ready!");
 })();
