@@ -14,21 +14,17 @@ async function initialize() {
       "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
     );
 
-    poseLandmarker = await PoseLandmarker.createFromOptions(
-      vision,
-      {
-        baseOptions: {
-          modelAssetPath:
-            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-          delegate: "CPU"
-        },
-        runningMode: "VIDEO",
-        numPoses: 1
-      }
-    );
+    poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath:
+          "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+        delegate: "CPU"
+      },
+      runningMode: "VIDEO",
+      numPoses: 1
+    });
 
     self.postMessage({ type: "ready" });
-    console.log("ThrowIt AI Worker ready!");
 
   } catch (error) {
     self.postMessage({
@@ -38,11 +34,11 @@ async function initialize() {
   }
 }
 
-self.onmessage = function(event) {
+self.onmessage = async function(event) {
   const data = event.data;
 
   if (data.type === "init") {
-    initialize();
+    await initialize();
     return;
   }
 
@@ -57,12 +53,10 @@ self.onmessage = function(event) {
         data.timestamp
       );
 
-      const analysisTime = performance.now() - start;
-
       self.postMessage({
         type: "result",
         landmarks: result.landmarks?.[0] || null,
-        analysisTime
+        analysisTime: performance.now() - start
       });
 
     } catch (error) {
@@ -70,7 +64,6 @@ self.onmessage = function(event) {
         type: "error",
         message: error.message || String(error)
       });
-
     } finally {
       bitmap.close();
     }
