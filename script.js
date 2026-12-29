@@ -421,7 +421,7 @@ const poseWorker = new Worker("./pose-worker.js", {
 
 let workerReady = false;
 let workerBusy = false;
-let smoothLandmarks = null;
+targetLandmarks = data.landmarks;
 let lastDetectionTime = 0;
 let lastPerformanceLog = 0;
 let pendingPoseTest = false;
