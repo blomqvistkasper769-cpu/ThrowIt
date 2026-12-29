@@ -533,7 +533,6 @@ window.testPoseOnVideo = function() {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
-    // Smaller analysis image for faster processing.
     const scale = Math.min(1, 480 / video.videoWidth);
 
     analysisCanvas.width = Math.round(video.videoWidth * scale);
@@ -642,7 +641,11 @@ window.testPoseOnVideo = function() {
           const delay = Math.max(0, currentVideoTime - sampleTime);
 
           if (interval > 0.001) {
-            const prediction = Math.min(0.75, delay / interval);
+            // Stronger movement prediction.
+            const prediction = Math.min(
+              1.5,
+              (delay / interval) * 1.5
+            );
 
             newLandmarks.forEach((point, index) => {
               const previous = previousRawLandmarks[index];
