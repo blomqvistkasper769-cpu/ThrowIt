@@ -1,3 +1,4 @@
+
 // =====================================
 // THROWIT - MAIN JAVASCRIPT
 // =====================================
@@ -207,6 +208,65 @@ function createThrowItModal() {
       font-size: 13px;
       margin-bottom: 10px;
     }
+
+    /* LIVE MATCH AVERAGES */
+
+    #throwItLiveAverages {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin: 15px 0;
+    }
+
+    .throwit-live-average {
+      padding: 15px 10px;
+      border: 1px solid #263a2d;
+      border-radius: 12px;
+      background: #111b15;
+      text-align: center;
+    }
+
+    .throwit-live-average.active {
+      border-color: #20d968;
+      box-shadow: 0 0 12px rgba(32, 217, 104, 0.12);
+    }
+
+    .throwit-live-average-name {
+      display: block;
+      margin-bottom: 7px;
+      color: #a7b5aa;
+      font-size: 13px;
+      overflow-wrap: anywhere;
+    }
+
+    .throwit-live-average-value {
+      display: block;
+      color: #8cff65;
+      font-size: 25px;
+      font-weight: bold;
+    }
+
+    .throwit-live-average-label {
+      display: block;
+      margin-top: 4px;
+      color: #9aa99e;
+      font-size: 11px;
+      letter-spacing: 1px;
+    }
+
+    @media(max-width: 380px) {
+      #throwItLiveAverages {
+        gap: 7px;
+      }
+
+      .throwit-live-average {
+        padding: 12px 5px;
+      }
+
+      .throwit-live-average-value {
+        font-size: 21px;
+      }
+    }
   `;
 
   document.head.appendChild(style);
@@ -356,6 +416,7 @@ function createPlayerStatistics() {
   return {
     totalScore: 0,
     dartsThrown: 0,
+    totalVisits: 0,
     visits60: 0,
     visits100: 0,
     visits140: 0,
@@ -376,11 +437,20 @@ function recordVisit(player, score, dartsUsed) {
 
   player.statistics.totalScore += score;
   player.statistics.dartsThrown += darts;
+  player.statistics.totalVisits++;
 
-  if (score >= 60) player.statistics.visits60++;
-  if (score >= 100) player.statistics.visits100++;
-  if (score >= 140) player.statistics.visits140++;
-  if (score === 180) player.statistics.visits180++;
+  // Each visit belongs to ONE scoring category.
+  // 180 is separate from 140+.
+
+  if (score === 180) {
+    player.statistics.visits180++;
+  } else if (score >= 140) {
+    player.statistics.visits140++;
+  } else if (score >= 100) {
+    player.statistics.visits100++;
+  } else if (score >= 60) {
+    player.statistics.visits60++;
+  }
 }
 
 function getPlayerAverage(player) {
@@ -389,6 +459,92 @@ function getPlayerAverage(player) {
   if (!stats || stats.dartsThrown === 0) return "0.00";
 
   return ((stats.totalScore / stats.dartsThrown) * 3).toFixed(2);
+}
+
+function getPlayer60PlusPercentage(player) {
+  const stats = player.statistics;
+
+  if (!stats || stats.totalVisits === 0) return "0.0";
+
+  const visits60Plus =
+    stats.visits60 +
+    stats.visits100 +
+    stats.visits140 +
+    stats.visits180;
+
+  return ((visits60Plus / stats.totalVisits) * 100).toFixed(1);
+}
+
+// =====================================
+// LIVE MATCH AVERAGES
+// =====================================
+
+function createLiveAverageDisplay() {
+  if (document.getElementById("throwItLiveAverages")) return;
+
+  const scoreboard = document.querySelector(".match-scoreboard");
+
+  if (!scoreboard) {
+    console.warn("Match scoreboard not found for live averages.");
+    return;
+  }
+
+  const container = document.createElement("div");
+  container.id = "throwItLiveAverages";
+
+  container.innerHTML = `
+    <div class="throwit-live-average" id="throwItLiveAverageCard0">
+      <span class="throwit-live-average-name" id="throwItLiveAverageName0">
+        Player 1
+      </span>
+      <strong class="throwit-live-average-value" id="throwItLiveAverageValue0">
+        0.00
+      </strong>
+      <span class="throwit-live-average-label">AVERAGE</span>
+    </div>
+
+    <div class="throwit-live-average" id="throwItLiveAverageCard1">
+      <span class="throwit-live-average-name" id="throwItLiveAverageName1">
+        Player 2
+      </span>
+      <strong class="throwit-live-average-value" id="throwItLiveAverageValue1">
+        0.00
+      </strong>
+      <span class="throwit-live-average-label">AVERAGE</span>
+    </div>
+  `;
+
+  scoreboard.insertAdjacentElement("afterend", container);
+}
+
+function updateLiveMatchAverages() {
+  if (!matchState) return;
+
+  createLiveAverageDisplay();
+
+  matchState.players.forEach((player, index) => {
+    const name = document.getElementById(
+      "throwItLiveAverageName" + index
+    );
+
+    const value = document.getElementById(
+      "throwItLiveAverageValue" + index
+    );
+
+    const card = document.getElementById(
+      "throwItLiveAverageCard" + index
+    );
+
+    if (name) name.textContent = player.name;
+    if (value) value.textContent = getPlayerAverage(player);
+
+    if (card) {
+      card.classList.toggle(
+        "active",
+        index === matchState.currentPlayer
+      );
+    }
+  });
 }
 
 // =====================================
@@ -524,6 +680,8 @@ function updateMatchDisplay() {
       " · " +
       (matchState.gameOut === "double" ? "Double Out" : "Single Out");
   }
+
+  updateLiveMatchAverages();
 }
 
 // =====================================
@@ -1074,31 +1232,42 @@ function showMatchStatistics(winnerIndex) {
 
     const stats = player.statistics;
     const average = getPlayerAverage(player);
+    const percentage60Plus = getPlayer60PlusPercentage(player);
 
     grid.innerHTML = `
       <div class="stat-card">
         <strong>${average}</strong>
         <span>Average</span>
       </div>
+
       <div class="stat-card">
         <strong>${player.totalLegsWon}</strong>
         <span>Legs Won</span>
       </div>
+
       <div class="stat-card">
         <strong>${stats.visits60}</strong>
-        <span>60+</span>
+        <span>60–99</span>
       </div>
+
       <div class="stat-card">
         <strong>${stats.visits100}</strong>
-        <span>100+</span>
+        <span>100–139</span>
       </div>
+
       <div class="stat-card">
         <strong>${stats.visits140}</strong>
-        <span>140+</span>
+        <span>140–179</span>
       </div>
+
       <div class="stat-card">
         <strong>${stats.visits180}</strong>
         <span>180</span>
+      </div>
+
+      <div class="stat-card">
+        <strong>${percentage60Plus}%</strong>
+        <span>60+ Visits</span>
       </div>
     `;
   });
