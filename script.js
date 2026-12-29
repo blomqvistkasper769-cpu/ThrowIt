@@ -1,4 +1,3 @@
-
 // =====================================
 // THROWIT - MAIN JAVASCRIPT
 // =====================================
@@ -20,6 +19,14 @@ try {
 let throwStart = null;
 let throwEnd = null;
 let currentClipUrl = null;
+
+// =====================================
+// AI PERFORMANCE
+// =====================================
+
+let throwItRenderFPS = 0;
+let throwItAIFPS = 0;
+let throwItAverageAI = 0;
 
 // =====================================
 // PAGE NAVIGATION
@@ -460,7 +467,7 @@ function failWorker(reason) {
 
 function initializeThrowItWorker() {
   try {
-    poseWorker = new Worker("./pose-worker.js?v=20261229");
+    poseWorker = new Worker("./pose-worker.js?v=20261229b");
 
     poseWorker.onmessage = function(event) {
       const data = event.data;
@@ -474,6 +481,11 @@ function initializeThrowItWorker() {
         workerFailed = false;
 
         console.log("SUCCESS: ThrowIt AI worker ready!");
+      }
+
+      if (data.type === "performance") {
+        throwItAIFPS = data.analysesPerSecond || 0;
+        throwItAverageAI = data.averageAnalysisTime || 0;
       }
 
       if (data.type === "result") {
@@ -599,7 +611,7 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
       ? 0
       : sampleTime - previousSampleTime;
 
-  // Slightly stronger prediction to compensate for AI processing delay.
+  // Keep the existing movement prediction.
   if (
     previousRawLandmarks &&
     interval > 0.001 &&
@@ -637,8 +649,6 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
     const dy = target.y - previous.y;
     const movement = Math.sqrt(dx * dx + dy * dy);
 
-    // Fast movements get almost no smoothing.
-    // Slow movements remain stable.
     let alpha;
 
     if (movement > 0.035) {
@@ -669,7 +679,6 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
 
   landmarkTransitionStart = now;
 
-  // Short transitions reduce visible lag.
   landmarkTransitionDuration = interval > 0
     ? Math.max(15, Math.min(35, interval * 1000 * 0.25))
     : 20;
@@ -854,13 +863,10 @@ window.testPoseOnVideo = async function() {
       return;
     }
 
+    // Never build a backlog. Wait for the previous AI result.
     if (workerFramePending) return;
 
     const now = performance.now();
-  // Maximum 60 AI analyses per second.
-if (now - lastDetectionTime < 1000 / 60) return;
-
-    lastDetectionTime = now;
 
     try {
       analysisCtx.drawImage(
@@ -899,7 +905,13 @@ if (now - lastDetectionTime < 1000 / 60) return;
         return;
       }
 
+      // Fallback runs on the main thread.
+      // Limit it to the available animation frame rate.
       if (workerFailed && fallbackReady) {
+        if (now - lastDetectionTime < 1000 / 60) return;
+
+        lastDetectionTime = now;
+
         const start = performance.now();
 
         const result = fallbackPoseLandmarker.detectForVideo(
@@ -963,14 +975,23 @@ if (now - lastDetectionTime < 1000 / 60) return;
     const currentTime = performance.now();
 
     if (currentTime - fpsLastTime >= 1000) {
-      const fps = Math.round(
+      throwItRenderFPS = Math.round(
         fpsFrames * 1000 / (currentTime - fpsLastTime)
       );
 
       const fpsDisplay = document.getElementById("throwItFPS");
 
       if (fpsDisplay) {
-        fpsDisplay.textContent = "FPS: " + fps;
+        let displayText =
+          "FPS: " + throwItRenderFPS +
+          " | AI: " + throwItAIFPS;
+
+        if (throwItAverageAI > 0) {
+          displayText +=
+            " | AI time: " + throwItAverageAI.toFixed(1) + "ms";
+        }
+
+        fpsDisplay.textContent = displayText;
       }
 
       fpsFrames = 0;
