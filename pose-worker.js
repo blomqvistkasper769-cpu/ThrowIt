@@ -1,11 +1,21 @@
 
-importScripts(
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.js"
-);
+// =====================================
+// THROWIT - POSE WORKER
+// =====================================
+
+import {
+  FilesetResolver,
+  PoseLandmarker
+} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
 
 let poseLandmarker = null;
+let initializing = false;
 
 async function initialize() {
+  if (poseLandmarker || initializing) return;
+
+  initializing = true;
+
   try {
     self.postMessage({ type: "loading" });
 
@@ -13,17 +23,21 @@ async function initialize() {
       "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
     );
 
-    poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
-      baseOptions: {
-        modelAssetPath:
-          "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-        delegate: "CPU"
-      },
-      runningMode: "VIDEO",
-      numPoses: 1
-    });
+    poseLandmarker = await PoseLandmarker.createFromOptions(
+      vision,
+      {
+        baseOptions: {
+          modelAssetPath:
+            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+          delegate: "CPU"
+        },
+        runningMode: "VIDEO",
+        numPoses: 1
+      }
+    );
 
     self.postMessage({ type: "ready" });
+
     console.log("ThrowIt AI worker ready!");
 
   } catch (error) {
@@ -31,8 +45,15 @@ async function initialize() {
       type: "error",
       message: error.message || String(error)
     });
+
+  } finally {
+    initializing = false;
   }
 }
+
+// =====================================
+// RECEIVE MESSAGES
+// =====================================
 
 self.onmessage = async function(event) {
   const data = event.data;
@@ -42,8 +63,13 @@ self.onmessage = async function(event) {
     return;
   }
 
-  if (data.type === "frame" && poseLandmarker) {
+  if (data.type === "frame") {
     const bitmap = data.bitmap;
+
+    if (!poseLandmarker) {
+      if (bitmap) bitmap.close();
+      return;
+    }
 
     try {
       const start = performance.now();
@@ -56,7 +82,8 @@ self.onmessage = async function(event) {
       self.postMessage({
         type: "result",
         landmarks: result.landmarks?.[0] || null,
-        analysisTime: performance.now() - start
+        analysisTime: performance.now() - start,
+        timestamp: data.timestamp
       });
 
     } catch (error) {
@@ -64,8 +91,9 @@ self.onmessage = async function(event) {
         type: "error",
         message: error.message || String(error)
       });
+
     } finally {
-      bitmap.close();
+      if (bitmap) bitmap.close();
     }
   }
 };
