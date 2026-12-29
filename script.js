@@ -431,6 +431,7 @@ async function checkPoseEngine() {
 
 checkPoseEngine();
 async function testPoseModel() {
+  await window.ThrowItPoseReady;
   try {
     console.log("Loading MediaPipe model...");
 
