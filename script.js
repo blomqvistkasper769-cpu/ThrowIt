@@ -597,183 +597,138 @@ function getDisplayedLandmarks(now = performance.now()) {
 }
 
 // =====================================
-// PROCESS LANDMARKS - RESPONSIVE FILTER
+// PROCESS LANDMARKS - ONE EURO FILTER
 // =====================================
-
 
 function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
   if (!rawLandmarks || !Number.isFinite(sampleTime)) return;
 
-  const newLandmarks = rawLandmarks.map(point => ({
-    ...point
-  }));
-
-  const interval =
-    previousSampleTime === null
-      ? 0
-      : sampleTime - previousSampleTime;
-
   const now = performance.now();
 
-  // =====================================
-  // ADAPTIVE MOVEMENT PREDICTION
-  // =====================================
+  let interval =
+    previousSampleTime === null
+      ? 1 / 30
+      : sampleTime - previousSampleTime;
 
-  const currentVelocities = [];
-
+  // Reset if the video jumps or the timing becomes invalid.
   if (
-    previousRawLandmarks &&
-    interval > 0.001 &&
-    interval < 0.5
+    !Number.isFinite(interval) ||
+    interval <= 0 ||
+    interval > 0.5
   ) {
-    const activeVideo = document.getElementById("sidePreview");
+    updateLandmarks.filterState = null;
+    interval = 1 / 30;
+  }
 
-    const playbackDelay =
-      activeVideo && !activeVideo.paused
-        ? Math.max(0, activeVideo.currentTime - sampleTime)
-        : 0;
+  const dt = Math.max(0.001, Math.min(0.5, interval));
 
-    const delay = Math.max(
-      analysisTime / 1000,
-      playbackDelay
-    );
+  // =====================================
+  // FILTER SETTINGS
+  // =====================================
 
-    const basePrediction = Math.min(
-      0.85,
-      (delay / interval) * 0.85
-    );
+  // Higher minCutoff = faster response but more visible jitter.
+  const minCutoff = 1.3;
 
-    newLandmarks.forEach((point, index) => {
-      const previous = previousRawLandmarks[index];
+  // Higher beta = less smoothing during fast movement.
+  const beta = 0.35;
 
-      if (!previous) {
-        currentVelocities[index] = { x: 0, y: 0, z: 0 };
-        return;
-      }
+  // Smooths the velocity measurement.
+  const derivativeCutoff = 1.0;
 
-      const dx = point.x - previous.x;
-      const dy = point.y - previous.y;
-      const dz = point.z - previous.z;
+  function smoothingAlpha(cutoff, deltaTime) {
+    const safeCutoff = Math.max(0.001, cutoff);
+    const tau = 1 / (2 * Math.PI * safeCutoff);
 
-      const vx = dx / interval;
-      const vy = dy / interval;
-      const vz = dz / interval;
-
-      const oldVelocity =
-        updateLandmarks.velocityState?.[index];
-
-      let directionConfidence = 0;
-
-      if (oldVelocity) {
-        const oldLength = Math.sqrt(
-          oldVelocity.x ** 2 +
-          oldVelocity.y ** 2 +
-          oldVelocity.z ** 2
-        );
-
-        const newLength = Math.sqrt(
-          vx ** 2 + vy ** 2 + vz ** 2
-        );
-
-        if (oldLength > 0.08 && newLength > 0.08) {
-          const dot =
-            oldVelocity.x * vx +
-            oldVelocity.y * vy +
-            oldVelocity.z * vz;
-
-          const cosine = dot / (oldLength * newLength);
-
-          directionConfidence = Math.max(
-            0,
-            Math.min(1, (cosine - 0.1) / 0.9)
-          );
-        }
-      }
-
-      currentVelocities[index] = {
-        x: vx,
-        y: vy,
-        z: vz
-      };
-
-      // Predict only when movement is reasonably consistent.
-      const prediction =
-        basePrediction * directionConfidence;
-
-      point.x += dx * prediction;
-      point.y += dy * prediction;
-      point.z += dz * prediction;
-    });
-  } else {
-    newLandmarks.forEach(() => {
-      currentVelocities.push({ x: 0, y: 0, z: 0 });
-    });
+    return 1 / (1 + tau / deltaTime);
   }
 
   // =====================================
-  // ADAPTIVE SMOOTHING
+  // INITIALIZE FILTER STATE
   // =====================================
+
+  if (
+    !updateLandmarks.filterState ||
+    updateLandmarks.filterState.length !== rawLandmarks.length
+  ) {
+    updateLandmarks.filterState = rawLandmarks.map(point => ({
+      x: point.x,
+      y: point.y,
+      z: point.z,
+
+      rawX: point.x,
+      rawY: point.y,
+      rawZ: point.z,
+
+      dx: 0,
+      dy: 0,
+      dz: 0
+    }));
+  }
 
   const currentlyDisplayed = getDisplayedLandmarks(now);
 
-  const filteredLandmarks = newLandmarks.map((target, index) => {
-    const previous = smoothLandmarks
-      ? smoothLandmarks[index]
-      : null;
+  // =====================================
+  // ADAPTIVE ONE EURO FILTER
+  // =====================================
 
-    if (!previous) return { ...target };
+  const filteredLandmarks = rawLandmarks.map((target, index) => {
+    const state = updateLandmarks.filterState[index];
 
-    const dx = target.x - previous.x;
-    const dy = target.y - previous.y;
-    const dz = target.z - previous.z;
+    // Measure movement using the difference between raw frames.
+    const rawDx = (target.x - state.rawX) / dt;
+    const rawDy = (target.y - state.rawY) / dt;
+    const rawDz = (target.z - state.rawZ) / dt;
 
-    const movement = Math.sqrt(
-      dx * dx + dy * dy + dz * dz
+    // Smooth the velocity estimate.
+    const derivativeAlpha = smoothingAlpha(
+      derivativeCutoff,
+      dt
     );
 
-    const velocity = currentVelocities[index] || {
-      x: 0,
-      y: 0,
-      z: 0
-    };
+    const dx = state.dx + derivativeAlpha * (rawDx - state.dx);
+    const dy = state.dy + derivativeAlpha * (rawDy - state.dy);
+    const dz = state.dz + derivativeAlpha * (rawDz - state.dz);
 
     const speed = Math.sqrt(
-      velocity.x ** 2 +
-      velocity.y ** 2 +
-      velocity.z ** 2
+      dx * dx +
+      dy * dy +
+      dz * dz
     );
 
-    // Low speed = stronger smoothing.
-    // High speed = faster response.
-    const speedFactor = Math.min(
-      1,
-      speed / 1.5
-    );
+    // Increase responsiveness automatically when movement gets faster.
+    const cutoff = minCutoff + beta * speed;
 
-    let alpha = 0.38 + speedFactor * 0.57;
+    const alpha = smoothingAlpha(cutoff, dt);
 
-    // React quickly to larger movements and direction changes.
-    if (movement > 0.045) {
-      alpha = Math.max(alpha, 0.94);
-    }
+    const x = state.x + alpha * (target.x - state.x);
+    const y = state.y + alpha * (target.y - state.y);
+    const z = state.z + alpha * (target.z - state.z);
 
-    // Avoid unnecessary tiny corrections.
-    if (movement < 0.0025) {
-      alpha = Math.min(alpha, 0.32);
-    }
+    // Store both raw and filtered positions.
+    updateLandmarks.filterState[index] = {
+      x,
+      y,
+      z,
 
-    alpha = Math.max(0.32, Math.min(0.96, alpha));
+      rawX: target.x,
+      rawY: target.y,
+      rawZ: target.z,
+
+      dx,
+      dy,
+      dz
+    };
 
     return {
       ...target,
-      x: previous.x + dx * alpha,
-      y: previous.y + dy * alpha,
-      z: previous.z + dz * alpha
+      x,
+      y,
+      z
     };
   });
 
   // =====================================
-  // TRANSITION BETWEEN RESULTS
+  // SHORT DISPLAY TRANSITION
   // =====================================
 
   landmarkTransitionFrom = currentlyDisplayed
@@ -797,12 +752,11 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
   }));
 
   previousSampleTime = sampleTime;
-
-  updateLandmarks.velocityState = currentVelocities.map(point => ({
-    ...point
-  }));
 }
 
+// =====================================
+// TEST AI ON VIDEO
+// =====================================
 
 window.testPoseOnVideo = async function() {
   const video = document.getElementById("sidePreview");
@@ -1163,6 +1117,9 @@ window.testPoseOnVideo = async function() {
     smoothLandmarks = null;
     previousRawLandmarks = null;
     previousSampleTime = null;
+
+    // Reset adaptive filter after seeking.
+    updateLandmarks.filterState = null;
 
     landmarkTransitionFrom = null;
     landmarkTransitionTo = null;
