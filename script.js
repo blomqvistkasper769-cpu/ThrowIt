@@ -644,7 +644,7 @@ window.testPoseOnVideo = function() {
           if (interval > 0.001) {
             const prediction = Math.min(
               1.3,
-              (delay / interval) * 1.3
+              (delay / interval) * 1.0
             );
 
             newLandmarks.forEach((point, index) => {
