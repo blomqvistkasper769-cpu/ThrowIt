@@ -1,3 +1,4 @@
+
 // =====================================
 // THROWIT - MAIN JAVASCRIPT
 // =====================================
@@ -35,10 +36,7 @@ window.showPage = function(page) {
 
   pages.forEach(id => {
     const section = document.getElementById(id);
-
-    if (section) {
-      section.hidden = id !== page;
-    }
+    if (section) section.hidden = id !== page;
   });
 };
 
@@ -102,11 +100,7 @@ window.startAnalysis = function(type) {
 function waitForVideoMetadata(video) {
   return new Promise((resolve, reject) => {
     video.onloadedmetadata = () => resolve();
-
-    video.onerror = () => {
-      reject(new Error("Video could not load."));
-    };
-
+    video.onerror = () => reject(new Error("Video could not load."));
     video.load();
   });
 }
@@ -123,10 +117,7 @@ function seekVideo(video, time) {
       resolve();
     }
 
-    video.addEventListener("seeked", onSeeked, {
-      once: true
-    });
-
+    video.addEventListener("seeked", onSeeked, { once: true });
     video.currentTime = time;
   });
 }
@@ -177,9 +168,7 @@ window.detectThrows = async function() {
       willReadFrequently: true
     });
 
-    if (!ctx) {
-      throw new Error("Canvas unavailable.");
-    }
+    if (!ctx) throw new Error("Canvas unavailable.");
 
     const count = Math.min(
       40,
@@ -196,16 +185,9 @@ window.detectThrows = async function() {
       );
 
       await seekVideo(video, time);
-
       ctx.drawImage(video, 0, 0, 32, 32);
 
-      const pixels = ctx.getImageData(
-        0,
-        0,
-        32,
-        32
-      ).data;
-
+      const pixels = ctx.getImageData(0, 0, 32, 32).data;
       const gray = [];
 
       for (let p = 0; p < pixels.length; p += 4) {
@@ -218,38 +200,27 @@ window.detectThrows = async function() {
 
       if (previousFrame) {
         for (let p = 0; p < gray.length; p++) {
-          movement += Math.abs(
-            gray[p] - previousFrame[p]
-          );
+          movement += Math.abs(gray[p] - previousFrame[p]);
         }
 
         movement /= gray.length;
       }
 
-      scores.push({
-        time,
-        movement
-      });
-
+      scores.push({ time, movement });
       previousFrame = gray;
 
       message.textContent =
-        "Analyzing " +
-        Math.round((i + 1) / count * 100) +
-        "%";
+        "Analyzing " + Math.round((i + 1) / count * 100) + "%";
 
       await new Promise(resolve => setTimeout(resolve, 0));
     }
 
-    // Smooth movement scores.
     const smooth = [];
 
     for (let i = 0; i < scores.length; i++) {
       const previous = scores[Math.max(0, i - 1)];
       const current = scores[i];
       const next = scores[Math.min(scores.length - 1, i + 1)];
-
-      if (!previous || !current || !next) continue;
 
       smooth.push({
         time: current.time,
@@ -261,11 +232,6 @@ window.detectThrows = async function() {
       });
     }
 
-    if (smooth.length < 3) {
-      throw new Error("Not enough frames for analysis.");
-    }
-
-    // Find local movement peaks.
     const peaks = [];
 
     for (let i = 1; i < smooth.length - 1; i++) {
@@ -286,24 +252,17 @@ window.detectThrows = async function() {
         Math.abs(item.time - candidate.time) >= 2
       );
 
-      if (farEnough) {
-        selected.push(candidate);
-      }
-
+      if (farEnough) selected.push(candidate);
       if (selected.length === 3) break;
     }
 
-    // Fallback if fewer than three peaks were found.
     if (selected.length < 3) {
       for (const candidate of smooth) {
         const farEnough = selected.every(item =>
           Math.abs(item.time - candidate.time) >= 2
         );
 
-        if (farEnough) {
-          selected.push(candidate);
-        }
-
+        if (farEnough) selected.push(candidate);
         if (selected.length === 3) break;
       }
     }
@@ -325,7 +284,6 @@ window.detectThrows = async function() {
       };
 
       const button = document.createElement("button");
-
       button.type = "button";
       button.textContent = "Throw " + number + " – Review";
       button.onclick = () => openThrow(number);
@@ -333,10 +291,7 @@ window.detectThrows = async function() {
       list.appendChild(button);
     });
 
-    localStorage.setItem(
-      "throwClips",
-      JSON.stringify(throwClips)
-    );
+    localStorage.setItem("throwClips", JSON.stringify(throwClips));
 
     message.textContent =
       "Found " + selected.length +
@@ -346,8 +301,7 @@ window.detectThrows = async function() {
     console.error("ThrowIt error:", error);
 
     message.textContent =
-      "Analysis error: " +
-      (error.message || String(error));
+      "Analysis error: " + (error.message || String(error));
 
   } finally {
     URL.revokeObjectURL(url);
@@ -371,12 +325,9 @@ window.openThrow = function(number) {
   if (!file || !player || !title || !clip) return;
 
   const saved = throwClips[number];
-
   if (!saved) return;
 
-  if (currentClipUrl) {
-    URL.revokeObjectURL(currentClipUrl);
-  }
+  if (currentClipUrl) URL.revokeObjectURL(currentClipUrl);
 
   currentClipUrl = URL.createObjectURL(file);
 
@@ -398,9 +349,7 @@ window.openThrow = function(number) {
     };
   };
 
-  player.scrollIntoView({
-    behavior: "smooth"
-  });
+  player.scrollIntoView({ behavior: "smooth" });
 };
 
 // =====================================
@@ -411,13 +360,8 @@ window.closeThrowPlayer = function() {
   const player = document.getElementById("throwPlayer");
   const clip = document.getElementById("throwClip");
 
-  if (clip) {
-    clip.pause();
-  }
-
-  if (player) {
-    player.hidden = true;
-  }
+  if (clip) clip.pause();
+  if (player) player.hidden = true;
 };
 
 // =====================================
@@ -431,7 +375,6 @@ window.setThrowStart = function() {
   if (!clip || !message) return;
 
   throwStart = clip.currentTime;
-
   message.textContent =
     "Start set at " + throwStart.toFixed(2) + " seconds.";
 };
@@ -447,7 +390,6 @@ window.setThrowEnd = function() {
   if (!clip || !message) return;
 
   throwEnd = clip.currentTime;
-
   message.textContent =
     "End set at " + throwEnd.toFixed(2) + " seconds.";
 };
@@ -467,8 +409,7 @@ window.saveThrowClip = function() {
     throwEnd === null ||
     throwEnd <= throwStart
   ) {
-    message.textContent =
-      "Please set valid start and end times.";
+    message.textContent = "Please set valid start and end times.";
     return;
   }
 
@@ -486,13 +427,9 @@ window.saveThrowClip = function() {
     end: throwEnd
   };
 
-  localStorage.setItem(
-    "throwClips",
-    JSON.stringify(throwClips)
-  );
+  localStorage.setItem("throwClips", JSON.stringify(throwClips));
 
-  message.textContent =
-    "Throw " + number + " saved.";
+  message.textContent = "Throw " + number + " saved.";
 
   throwStart = null;
   throwEnd = null;
@@ -547,7 +484,12 @@ async function testPoseModel() {
 
 checkPoseEngine();
 testPoseModel();
-window.testPoseOnVideo = async function () {
+
+// =====================================
+// TEST POSE ON VIDEO
+// =====================================
+
+window.testPoseOnVideo = async function() {
   const video = document.getElementById("sidePreview");
 
   if (!video || !video.src || video.readyState < 2) {
@@ -581,15 +523,15 @@ window.testPoseOnVideo = async function () {
     });
 
     alert("Body detected! Check the Console for shoulder, elbow and wrist.");
+
   } catch (error) {
     console.error("Pose test failed:", error);
   }
 };
 
 // =====================================
-// THROWIT - LIVE AI SKELETON OVERLAY
+// OPTIMIZED LIVE AI SKELETON OVERLAY
 // =====================================
-
 
 (function setupPoseOverlay() {
   const video = document.getElementById("sidePreview");
@@ -605,15 +547,21 @@ window.testPoseOnVideo = async function () {
 
   let animationId = null;
   let lastDetectionTime = 0;
+  let lastPerformanceLog = 0;
   let smoothLandmarks = null;
 
-  const DETECTION_INTERVAL = 42;
+  const DETECTION_INTERVAL = 33;
 
   function resizeCanvas() {
     if (!video.videoWidth || !video.videoHeight) return;
 
-    canvas.width = video.videoWidth;
-    canvas.height = video.videoHeight;
+    if (
+      canvas.width !== video.videoWidth ||
+      canvas.height !== video.videoHeight
+    ) {
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+    }
   }
 
   function smoothPose(newLandmarks) {
@@ -630,11 +578,7 @@ window.testPoseOnVideo = async function () {
         point.y - previous.y
       );
 
-      // Fast movements get less smoothing to reduce delay.
-      const alpha = Math.min(
-        0.9,
-        Math.max(0.35, 0.35 + movement * 8)
-      );
+      const alpha = Math.min(0.95, 0.75 + movement * 5);
 
       previous.x += (point.x - previous.x) * alpha;
       previous.y += (point.y - previous.y) * alpha;
@@ -655,14 +599,17 @@ window.testPoseOnVideo = async function () {
     )) return;
 
     ctx.beginPath();
+
     ctx.moveTo(
       points[0].x * canvas.width,
       points[0].y * canvas.height
     );
+
     ctx.lineTo(
       points[1].x * canvas.width,
       points[1].y * canvas.height
     );
+
     ctx.lineTo(
       points[2].x * canvas.width,
       points[2].y * canvas.height
@@ -676,6 +623,7 @@ window.testPoseOnVideo = async function () {
 
     points.forEach(point => {
       ctx.beginPath();
+
       ctx.arc(
         point.x * canvas.width,
         point.y * canvas.height,
@@ -692,7 +640,7 @@ window.testPoseOnVideo = async function () {
     });
   }
 
-  function drawPose(forceDetection = false) {
+  function drawPose() {
     if (!video.videoWidth || !video.videoHeight) return;
 
     resizeCanvas();
@@ -701,9 +649,11 @@ window.testPoseOnVideo = async function () {
 
     if (
       window.throwItPoseLandmarker &&
-      (forceDetection || now - lastDetectionTime >= DETECTION_INTERVAL)
+      now - lastDetectionTime >= DETECTION_INTERVAL
     ) {
       lastDetectionTime = now;
+
+      const startTime = performance.now();
 
       try {
         const result =
@@ -716,8 +666,21 @@ window.testPoseOnVideo = async function () {
         } else {
           smoothLandmarks = null;
         }
+
       } catch (error) {
         console.error("Pose drawing error:", error);
+      }
+
+      const analysisTime = performance.now() - startTime;
+
+      if (now - lastPerformanceLog >= 2000) {
+        console.log(
+          "ThrowIt AI analysis:",
+          analysisTime.toFixed(1),
+          "ms"
+        );
+
+        lastPerformanceLog = now;
       }
     }
 
@@ -736,6 +699,7 @@ window.testPoseOnVideo = async function () {
     }
 
     drawPose();
+
     animationId = requestAnimationFrame(animate);
   }
 
@@ -755,17 +719,16 @@ window.testPoseOnVideo = async function () {
       animationId = null;
     }
 
-    drawPose(true);
+    drawPose();
   });
 
   video.addEventListener("seeked", function() {
     smoothLandmarks = null;
     lastDetectionTime = 0;
-    drawPose(true);
+    drawPose();
   });
 
   window.addEventListener("resize", resizeCanvas);
 
-  console.log("ThrowIt improved pose overlay ready!");
+  console.log("ThrowIt optimized pose overlay ready!");
 })();
-
