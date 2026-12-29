@@ -524,7 +524,6 @@ window.testPoseOnVideo = function() {
   });
 
   let animationId = null;
-  let detecting = false;
 
   // FPS measurement
   let fpsFrames = 0;
@@ -533,10 +532,12 @@ window.testPoseOnVideo = function() {
   function resizeCanvas() {
     if (!video.videoWidth || !video.videoHeight) return;
 
+    // Full resolution for the visible overlay
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
-    const scale = Math.min(1, 480 / video.videoWidth);
+    // Smaller image for AI analysis to reduce CPU workload
+    const scale = Math.min(1, 320 / video.videoWidth);
 
     analysisCanvas.width = Math.round(video.videoWidth * scale);
     analysisCanvas.height = Math.round(video.videoHeight * scale);
@@ -599,7 +600,6 @@ window.testPoseOnVideo = function() {
   function analyzeFrame() {
     if (
       !poseReady ||
-      detecting ||
       video.paused ||
       video.ended ||
       !analysisCanvas.width
@@ -611,7 +611,6 @@ window.testPoseOnVideo = function() {
 
     if (now - lastDetectionTime < 50) return;
 
-    detecting = true;
     lastDetectionTime = now;
 
     try {
@@ -702,8 +701,6 @@ window.testPoseOnVideo = function() {
     } catch (error) {
       console.error("ThrowIt AI analysis error:", error);
     }
-
-    detecting = false;
   }
 
   function drawPose() {
