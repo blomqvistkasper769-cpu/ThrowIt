@@ -645,15 +645,20 @@ window.testPoseOnVideo = function() {
               1.3,
               (delay / interval) * 1.05
             );
-if (!window.throwItDebugTime || performance.now() - window.throwItDebugTime > 1000) {
-  console.log("THROWIT DEBUG:", {
-    delay: delay.toFixed(3),
-    interval: interval.toFixed(3),
-    prediction: prediction.toFixed(3)
-  });
 
-  window.throwItDebugTime = performance.now();
-}
+            if (
+              !window.throwItDebugTime ||
+              performance.now() - window.throwItDebugTime > 1000
+            ) {
+              console.log("THROWIT DEBUG:", {
+                delay: delay.toFixed(3),
+                interval: interval.toFixed(3),
+                prediction: prediction.toFixed(3)
+              });
+
+              window.throwItDebugTime = performance.now();
+            }
+
             newLandmarks.forEach((point, index) => {
               const previous = previousRawLandmarks[index];
 
@@ -666,40 +671,39 @@ if (!window.throwItDebugTime || performance.now() - window.throwItDebugTime > 10
           }
         }
 
-       
+        // =====================================
+        // ADAPTIVE LANDMARK SMOOTHING
+        // =====================================
 
-if (!smoothLandmarks) {
-  smoothLandmarks = newLandmarks.map(point => ({ ...point }));
-} else {
-  smoothLandmarks = newLandmarks.map((target, index) => {
-    const previous = smoothLandmarks[index];
+        if (!smoothLandmarks) {
+          smoothLandmarks = newLandmarks.map(point => ({ ...point }));
+        } else {
+          smoothLandmarks = newLandmarks.map((target, index) => {
+            const previous = smoothLandmarks[index];
 
-    if (!previous) return { ...target };
+            if (!previous) return { ...target };
 
-    const alpha = 0.97;
-    const maxStep = 0.035;
+            const dx = target.x - previous.x;
+            const dy = target.y - previous.y;
+            const movement = Math.sqrt(dx * dx + dy * dy);
 
-    function smoothPosition(oldValue, newValue) {
-      const difference = newValue - oldValue;
-      const limitedDifference = Math.max(
-        -maxStep,
-        Math.min(maxStep, difference)
-      );
+            let alpha;
 
-      return oldValue + limitedDifference * alpha;
-    }
+            if (movement > 0.025) {
+              alpha = 0.97;
+            } else if (movement > 0.008) {
+              alpha = 0.75;
+            } else {
+              alpha = 0.45;
+            }
 
-    return {
-      ...target,
-      x: smoothPosition(previous.x, target.x),
-      y: smoothPosition(previous.y, target.y),
-      z: smoothPosition(previous.z, target.z)
-    };
-  });
-}
-
-}
-
+            return {
+              ...target,
+              x: previous.x + dx * alpha,
+              y: previous.y + dy * alpha,
+              z: previous.z + (target.z - previous.z) * alpha
+            };
+          });
         }
 
         previousRawLandmarks =
