@@ -26,13 +26,7 @@ let currentClipUrl = null;
 // =====================================
 
 window.showPage = function(page) {
-  const pages = [
-    "home",
-    "record",
-    "professional",
-    "saves",
-    "exercises"
-  ];
+  const pages = ["home", "record", "professional", "saves", "exercises"];
 
   pages.forEach(id => {
     const section = document.getElementById(id);
@@ -53,7 +47,7 @@ function previewVideo(inputId, previewId) {
   input.addEventListener("change", function() {
     if (!input.files || !input.files[0]) return;
 
-    if (preview.src) {
+    if (preview.src && preview.src.startsWith("blob:")) {
       URL.revokeObjectURL(preview.src);
     }
 
@@ -170,10 +164,7 @@ window.detectThrows = async function() {
 
     if (!ctx) throw new Error("Canvas unavailable.");
 
-    const count = Math.min(
-      40,
-      Math.max(10, Math.floor(duration * 1.2))
-    );
+    const count = Math.min(40, Math.max(10, Math.floor(duration * 1.2)));
 
     const scores = [];
     let previousFrame = null;
@@ -191,9 +182,7 @@ window.detectThrows = async function() {
       const gray = [];
 
       for (let p = 0; p < pixels.length; p += 4) {
-        gray.push(
-          (pixels[p] + pixels[p + 1] + pixels[p + 2]) / 3
-        );
+        gray.push((pixels[p] + pixels[p + 1] + pixels[p + 2]) / 3);
       }
 
       let movement = 0;
@@ -202,7 +191,6 @@ window.detectThrows = async function() {
         for (let p = 0; p < gray.length; p++) {
           movement += Math.abs(gray[p] - previousFrame[p]);
         }
-
         movement /= gray.length;
       }
 
@@ -224,11 +212,7 @@ window.detectThrows = async function() {
 
       smooth.push({
         time: current.time,
-        movement: (
-          previous.movement +
-          current.movement +
-          next.movement
-        ) / 3
+        movement: (previous.movement + current.movement + next.movement) / 3
       });
     }
 
@@ -294,15 +278,11 @@ window.detectThrows = async function() {
     localStorage.setItem("throwClips", JSON.stringify(throwClips));
 
     message.textContent =
-      "Found " + selected.length +
-      " possible moments. Review below.";
+      "Found " + selected.length + " possible moments. Review below.";
 
   } catch (error) {
     console.error("ThrowIt error:", error);
-
-    message.textContent =
-      "Analysis error: " + (error.message || String(error));
-
+    message.textContent = "Analysis error: " + (error.message || String(error));
   } finally {
     URL.revokeObjectURL(url);
   }
@@ -375,8 +355,7 @@ window.setThrowStart = function() {
   if (!clip || !message) return;
 
   throwStart = clip.currentTime;
-  message.textContent =
-    "Start set at " + throwStart.toFixed(2) + " seconds.";
+  message.textContent = "Start set at " + throwStart.toFixed(2) + " seconds.";
 };
 
 // =====================================
@@ -390,8 +369,7 @@ window.setThrowEnd = function() {
   if (!clip || !message) return;
 
   throwEnd = clip.currentTime;
-  message.textContent =
-    "End set at " + throwEnd.toFixed(2) + " seconds.";
+  message.textContent = "End set at " + throwEnd.toFixed(2) + " seconds.";
 };
 
 // =====================================
@@ -413,9 +391,7 @@ window.saveThrowClip = function() {
     return;
   }
 
-  const number = Number(
-    title.textContent.replace("Throw ", "")
-  );
+  const number = Number(title.textContent.replace("Throw ", ""));
 
   if (!Number.isFinite(number) || number < 1) {
     message.textContent = "Could not identify this throw.";
@@ -530,7 +506,7 @@ window.testPoseOnVideo = async function() {
 };
 
 // =====================================
-// OPTIMIZED LIVE AI SKELETON OVERLAY
+// LIVE AI SKELETON OVERLAY
 // =====================================
 
 (function setupPoseOverlay() {
@@ -544,12 +520,6 @@ window.testPoseOnVideo = async function() {
   }
 
   const ctx = canvas.getContext("2d");
-
-  // Smaller image for AI analysis
-  const analysisCanvas = document.createElement("canvas");
-  const analysisCtx = analysisCanvas.getContext("2d");
-
-  const ANALYSIS_WIDTH = 256;
 
   let animationId = null;
   let lastDetectionTime = 0;
@@ -568,11 +538,6 @@ window.testPoseOnVideo = async function() {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
     }
-
-    analysisCanvas.width = ANALYSIS_WIDTH;
-    analysisCanvas.height = Math.round(
-      ANALYSIS_WIDTH * video.videoHeight / video.videoWidth
-    );
   }
 
   function smoothPose(newLandmarks) {
@@ -667,20 +632,8 @@ window.testPoseOnVideo = async function() {
       const startTime = performance.now();
 
       try {
-        // Send the smaller image to MediaPipe
-        analysisCtx.drawImage(
-          video,
-          0,
-          0,
-          analysisCanvas.width,
-          analysisCanvas.height
-        );
-
         const result =
-          window.throwItPoseLandmarker.detectForVideo(
-            analysisCanvas,
-            now
-          );
+          window.throwItPoseLandmarker.detectForVideo(video, now);
 
         const landmarks = result.landmarks?.[0];
 
