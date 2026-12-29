@@ -606,7 +606,8 @@ window.testPoseOnVideo = function() {
 
     const now = performance.now();
 
-    if (now - lastDetectionTime < 80) return;
+    // Analyze every 50 milliseconds
+    if (now - lastDetectionTime < 50) return;
 
     detecting = true;
     lastDetectionTime = now;
@@ -666,7 +667,7 @@ window.testPoseOnVideo = function() {
 
             if (!previous) return { ...target };
 
-            const alpha = 0.98;
+            const alpha = 0.9;
 
             return {
               ...target,
