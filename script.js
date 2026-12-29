@@ -297,7 +297,6 @@ window.openThrow = function(number) {
   const player = document.getElementById("throwPlayer");
   const title = document.getElementById("throwTitle");
   const clip = document.getElementById("throwClip");
-
   const side = document.getElementById("sideVideo");
   const front = document.getElementById("frontVideo");
 
@@ -489,6 +488,7 @@ window.testPoseOnVideo = function() {
     } else {
       alert("No body detected. Try another video frame.");
     }
+
   } catch (error) {
     console.error("Pose test failed:", error);
   }
@@ -509,6 +509,7 @@ window.testPoseOnVideo = function() {
   }
 
   const ctx = canvas.getContext("2d");
+
   let animationId = null;
   let detecting = false;
 
@@ -695,6 +696,7 @@ window.testPoseOnVideo = function() {
   video.addEventListener("seeked", function() {
     smoothLandmarks = null;
     lastDetectionTime = 0;
+
     drawPose();
 
     if (!video.paused) {
