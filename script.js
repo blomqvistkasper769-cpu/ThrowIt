@@ -615,24 +615,49 @@ window.testPoseOnVideo = async function() {
       ctx.stroke();
     });
   }
+let displayedLandmarks = null;
+let previousLandmarks = null;
+let targetLandmarks = null;
+let interpolationProgress = 1;
+function drawPose() {
+  if (!video.videoWidth || !video.videoHeight) return;
 
-  function drawPose() {
-    if (!video.videoWidth || !video.videoHeight) return;
-
-    if (
-      canvas.width !== video.videoWidth ||
-      canvas.height !== video.videoHeight
-    ) {
-      resizeCanvas();
-    }
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    if (!smoothLandmarks) return;
-
-    drawArm(smoothLandmarks, 11, 13, 15);
-    drawArm(smoothLandmarks, 12, 14, 16);
+  if (
+    canvas.width !== video.videoWidth ||
+    canvas.height !== video.videoHeight
+  ) {
+    resizeCanvas();
   }
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  if (!targetLandmarks) return;
+
+  if (!displayedLandmarks) {
+    displayedLandmarks = targetLandmarks.map(point => ({ ...point }));
+  }
+
+  const now = performance.now();
+
+  interpolationProgress = Math.min(
+    1,
+    interpolationProgress + 0.12
+  );
+
+  displayedLandmarks = targetLandmarks.map((point, index) => {
+    const previous = displayedLandmarks[index];
+
+    return {
+      ...point,
+      x: previous.x + (point.x - previous.x) * 0.18,
+      y: previous.y + (point.y - previous.y) * 0.18,
+      z: previous.z + (point.z - previous.z) * 0.18
+    };
+  });
+
+  drawArm(displayedLandmarks, 11, 13, 15);
+  drawArm(displayedLandmarks, 12, 14, 16);
+}
 
   function animate() {
     if (video.ended) {
