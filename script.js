@@ -674,7 +674,7 @@ if (!window.throwItDebugTime || performance.now() - window.throwItDebugTime > 10
 
             if (!previous) return { ...target };
 
-            const alpha = 0.9;
+            const alpha = 0.95;
 
             return {
               ...target,
