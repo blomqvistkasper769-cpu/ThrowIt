@@ -502,7 +502,7 @@ window.testPoseOnVideo = function() {
 };
 
 // =====================================
-// LIVE AI SKELETON OVERLAY
+// OPTIMIZED LIVE AI SKELETON OVERLAY
 // =====================================
 
 (function setupPoseOverlay() {
@@ -517,6 +517,11 @@ window.testPoseOnVideo = function() {
 
   const ctx = canvas.getContext("2d");
 
+  const analysisCanvas = document.createElement("canvas");
+  const analysisCtx = analysisCanvas.getContext("2d", {
+    alpha: false
+  });
+
   let animationId = null;
   let detecting = false;
 
@@ -525,6 +530,11 @@ window.testPoseOnVideo = function() {
 
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
+
+    const scale = Math.min(1, 640 / video.videoWidth);
+
+    analysisCanvas.width = Math.round(video.videoWidth * scale);
+    analysisCanvas.height = Math.round(video.videoHeight * scale);
   }
 
   function drawArm(landmarks, shoulderIndex, elbowIndex, wristIndex) {
@@ -534,7 +544,9 @@ window.testPoseOnVideo = function() {
       landmarks[wristIndex]
     ];
 
-    if (points.some(point => !point || point.visibility < 0.35)) return;
+    if (points.some(point => !point || point.visibility < 0.35)) {
+      return;
+    }
 
     ctx.beginPath();
 
@@ -580,7 +592,15 @@ window.testPoseOnVideo = function() {
   }
 
   function analyzeFrame() {
-    if (!poseReady || detecting || video.paused || video.ended) return;
+    if (
+      !poseReady ||
+      detecting ||
+      video.paused ||
+      video.ended ||
+      !analysisCanvas.width
+    ) {
+      return;
+    }
 
     const now = performance.now();
 
@@ -592,7 +612,18 @@ window.testPoseOnVideo = function() {
     try {
       const start = performance.now();
 
-      const result = throwItPoseLandmarker.detectForVideo(video, now);
+      analysisCtx.drawImage(
+        video,
+        0,
+        0,
+        analysisCanvas.width,
+        analysisCanvas.height
+      );
+
+      const result = throwItPoseLandmarker.detectForVideo(
+        analysisCanvas,
+        now
+      );
 
       const analysisTime = performance.now() - start;
 
@@ -706,5 +737,5 @@ window.testPoseOnVideo = function() {
 
   window.addEventListener("resize", resizeCanvas);
 
-  console.log("ThrowIt main-thread pose overlay ready!");
+  console.log("ThrowIt optimized pose overlay ready!");
 })();
