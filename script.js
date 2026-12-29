@@ -597,7 +597,7 @@ function getDisplayedLandmarks(now = performance.now()) {
 }
 
 // =====================================
-// PROCESS LANDMARKS - ONE EURO FILTER
+// PROCESS LANDMARKS - FASTER WRIST TRACKING
 // =====================================
 
 function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
@@ -610,7 +610,6 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
       ? 1 / 30
       : sampleTime - previousSampleTime;
 
-  // Reset if the video jumps or the timing becomes invalid.
   if (
     !Number.isFinite(interval) ||
     interval <= 0 ||
@@ -622,17 +621,6 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
 
   const dt = Math.max(0.001, Math.min(0.5, interval));
 
-  // =====================================
-  // FILTER SETTINGS
-  // =====================================
-
-  // Higher minCutoff = faster response but more visible jitter.
-  const minCutoff = 1.3;
-
-  // Higher beta = less smoothing during fast movement.
-  const beta = 0.35;
-
-  // Smooths the velocity measurement.
   const derivativeCutoff = 1.0;
 
   function smoothingAlpha(cutoff, deltaTime) {
@@ -642,10 +630,6 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
     return 1 / (1 + tau / deltaTime);
   }
 
-  // =====================================
-  // INITIALIZE FILTER STATE
-  // =====================================
-
   if (
     !updateLandmarks.filterState ||
     updateLandmarks.filterState.length !== rawLandmarks.length
@@ -654,11 +638,9 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
       x: point.x,
       y: point.y,
       z: point.z,
-
       rawX: point.x,
       rawY: point.y,
       rawZ: point.z,
-
       dx: 0,
       dy: 0,
       dz: 0
@@ -667,19 +649,13 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
 
   const currentlyDisplayed = getDisplayedLandmarks(now);
 
-  // =====================================
-  // ADAPTIVE ONE EURO FILTER
-  // =====================================
-
   const filteredLandmarks = rawLandmarks.map((target, index) => {
     const state = updateLandmarks.filterState[index];
 
-    // Measure movement using the difference between raw frames.
     const rawDx = (target.x - state.rawX) / dt;
     const rawDy = (target.y - state.rawY) / dt;
     const rawDz = (target.z - state.rawZ) / dt;
 
-    // Smooth the velocity estimate.
     const derivativeAlpha = smoothingAlpha(
       derivativeCutoff,
       dt
@@ -695,25 +671,27 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
       dz * dz
     );
 
-    // Increase responsiveness automatically when movement gets faster.
-    const cutoff = minCutoff + beta * speed;
+    // Wrist landmarks: 15 = left wrist, 16 = right wrist.
+    // They need faster response because they move the most during a throw.
+    const isWrist = index === 15 || index === 16;
 
+    const minCutoff = isWrist ? 2.8 : 1.3;
+    const beta = isWrist ? 1.0 : 0.35;
+
+    const cutoff = minCutoff + beta * speed;
     const alpha = smoothingAlpha(cutoff, dt);
 
     const x = state.x + alpha * (target.x - state.x);
     const y = state.y + alpha * (target.y - state.y);
     const z = state.z + alpha * (target.z - state.z);
 
-    // Store both raw and filtered positions.
     updateLandmarks.filterState[index] = {
       x,
       y,
       z,
-
       rawX: target.x,
       rawY: target.y,
       rawZ: target.z,
-
       dx,
       dy,
       dz
@@ -727,10 +705,6 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
     };
   });
 
-  // =====================================
-  // SHORT DISPLAY TRANSITION
-  // =====================================
-
   landmarkTransitionFrom = currentlyDisplayed
     ? currentlyDisplayed.map(point => ({ ...point }))
     : filteredLandmarks.map(point => ({ ...point }));
@@ -742,8 +716,8 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
   landmarkTransitionStart = now;
 
   landmarkTransitionDuration = interval > 0
-    ? Math.max(12, Math.min(25, interval * 1000 * 0.18))
-    : 15;
+    ? Math.max(12, Math.min(18, interval * 1000 * 0.12))
+    : 12;
 
   smoothLandmarks = filteredLandmarks;
 
@@ -1118,7 +1092,6 @@ window.testPoseOnVideo = async function() {
     previousRawLandmarks = null;
     previousSampleTime = null;
 
-    // Reset adaptive filter after seeking.
     updateLandmarks.filterState = null;
 
     landmarkTransitionFrom = null;
