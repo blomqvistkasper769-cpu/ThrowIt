@@ -424,6 +424,12 @@ let smoothLandmarks = null;
 let previousRawLandmarks = null;
 let previousSampleTime = null;
 
+// Smooth movement between worker results
+let landmarkTransitionFrom = null;
+let landmarkTransitionTo = null;
+let landmarkTransitionStart = 0;
+let landmarkTransitionDuration = 80;
+
 let fallbackPoseLandmarker = null;
 let fallbackReady = false;
 let fallbackLoading = false;
@@ -455,7 +461,6 @@ function failWorker(reason) {
 
 function initializeThrowItWorker() {
   try {
-    // Classic Worker: MediaPipe 0.10.14 uses importScripts internally.
     poseWorker = new Worker("./pose-worker.js?v=20261229");
 
     poseWorker.onmessage = function(event) {
@@ -549,6 +554,38 @@ async function initializeFallbackAI() {
 }
 
 // =====================================
+// GET INTERPOLATED LANDMARKS
+// =====================================
+
+function getDisplayedLandmarks(now = performance.now()) {
+  if (!landmarkTransitionTo) return smoothLandmarks;
+  if (!landmarkTransitionFrom) return landmarkTransitionTo;
+
+  const elapsed = now - landmarkTransitionStart;
+
+  const progress = Math.max(
+    0,
+    Math.min(1, elapsed / landmarkTransitionDuration)
+  );
+
+  // Smoothstep easing: avoids sudden starts and stops
+  const eased = progress * progress * (3 - 2 * progress);
+
+  return landmarkTransitionTo.map((target, index) => {
+    const start = landmarkTransitionFrom[index];
+
+    if (!start) return { ...target };
+
+    return {
+      ...target,
+      x: start.x + (target.x - start.x) * eased,
+      y: start.y + (target.y - start.y) * eased,
+      z: start.z + (target.z - start.z) * eased
+    };
+  });
+}
+
+// =====================================
 // PROCESS LANDMARKS
 // =====================================
 
@@ -559,59 +596,87 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
     ...point
   }));
 
-  if (previousRawLandmarks && previousSampleTime !== null) {
-    const interval = sampleTime - previousSampleTime;
-    const delay = analysisTime / 1000;
+  const interval =
+    previousSampleTime === null
+      ? 0
+      : sampleTime - previousSampleTime;
 
-    if (interval > 0.001) {
-      const prediction = Math.min(
-        1.3,
-        (delay / interval) * 1.05
-      );
+  // Small prediction to compensate for worker processing delay.
+  // Keep this low to prevent the points from jumping ahead.
+  if (
+    previousRawLandmarks &&
+    interval > 0.001 &&
+    interval < 0.5
+  ) {
+    const delay = Math.max(0, analysisTime / 1000);
 
-      newLandmarks.forEach((point, index) => {
-        const previous = previousRawLandmarks[index];
+    const prediction = Math.min(
+      0.35,
+      (delay / interval) * 0.35
+    );
 
-        if (!previous) return;
+    newLandmarks.forEach((point, index) => {
+      const previous = previousRawLandmarks[index];
 
-        point.x += (point.x - previous.x) * prediction;
-        point.y += (point.y - previous.y) * prediction;
-        point.z += (point.z - previous.z) * prediction;
-      });
-    }
-  }
+      if (!previous) return;
 
-  if (!smoothLandmarks) {
-    smoothLandmarks = newLandmarks.map(point => ({ ...point }));
-
-  } else {
-    smoothLandmarks = newLandmarks.map((target, index) => {
-      const previous = smoothLandmarks[index];
-
-      if (!previous) return { ...target };
-
-      const dx = target.x - previous.x;
-      const dy = target.y - previous.y;
-      const movement = Math.sqrt(dx * dx + dy * dy);
-
-      let alpha;
-
-      if (movement > 0.025) {
-        alpha = 0.97;
-      } else if (movement > 0.008) {
-        alpha = 0.75;
-      } else {
-        alpha = 0.45;
-      }
-
-      return {
-        ...target,
-        x: previous.x + dx * alpha,
-        y: previous.y + dy * alpha,
-        z: previous.z + (target.z - previous.z) * alpha
-      };
+      point.x += (point.x - previous.x) * prediction;
+      point.y += (point.y - previous.y) * prediction;
+      point.z += (point.z - previous.z) * prediction;
     });
   }
+
+  // Start the next transition from the position currently being displayed.
+  const now = performance.now();
+  const currentlyDisplayed = getDisplayedLandmarks(now);
+
+  const filteredLandmarks = newLandmarks.map((target, index) => {
+    const previous = smoothLandmarks
+      ? smoothLandmarks[index]
+      : null;
+
+    if (!previous) return { ...target };
+
+    const dx = target.x - previous.x;
+    const dy = target.y - previous.y;
+    const movement = Math.sqrt(dx * dx + dy * dy);
+
+    // Less aggressive filtering during fast movement.
+    let alpha;
+
+    if (movement > 0.025) {
+      alpha = 0.72;
+    } else if (movement > 0.008) {
+      alpha = 0.52;
+    } else {
+      alpha = 0.36;
+    }
+
+    return {
+      ...target,
+      x: previous.x + dx * alpha,
+      y: previous.y + dy * alpha,
+      z: previous.z + (target.z - previous.z) * alpha
+    };
+  });
+
+  landmarkTransitionFrom = currentlyDisplayed
+    ? currentlyDisplayed.map(point => ({ ...point }))
+    : filteredLandmarks.map(point => ({ ...point }));
+
+  landmarkTransitionTo = filteredLandmarks.map(point => ({
+    ...point
+  }));
+
+  landmarkTransitionStart = now;
+
+  // Match transition duration to the time between analyzed video frames.
+  // Keep it short enough to avoid excessive delay.
+  landmarkTransitionDuration = interval > 0
+    ? Math.max(45, Math.min(110, interval * 1000))
+    : 70;
+
+  smoothLandmarks = filteredLandmarks;
 
   previousRawLandmarks = rawLandmarks.map(point => ({ ...point }));
   previousSampleTime = sampleTime;
@@ -795,6 +860,7 @@ window.testPoseOnVideo = async function() {
 
     const now = performance.now();
 
+    // Keep analysis frequency at a maximum of 20 frames per second.
     if (now - lastDetectionTime < 50) return;
 
     lastDetectionTime = now;
@@ -878,10 +944,12 @@ window.testPoseOnVideo = async function() {
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    if (!smoothLandmarks) return;
+    const displayedLandmarks = getDisplayedLandmarks();
 
-    drawArm(smoothLandmarks, 11, 13, 15);
-    drawArm(smoothLandmarks, 12, 14, 16);
+    if (!displayedLandmarks) return;
+
+    drawArm(displayedLandmarks, 11, 13, 15);
+    drawArm(displayedLandmarks, 12, 14, 16);
   }
 
   // =====================================
@@ -952,6 +1020,10 @@ window.testPoseOnVideo = async function() {
     smoothLandmarks = null;
     previousRawLandmarks = null;
     previousSampleTime = null;
+
+    landmarkTransitionFrom = null;
+    landmarkTransitionTo = null;
+    landmarkTransitionStart = 0;
 
     lastDetectionTime = 0;
 
