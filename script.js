@@ -663,14 +663,14 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
     let alpha;
 
     if (movement > 0.035) {
-      alpha = 0.99;
-    } else if (movement > 0.015) {
-      alpha = 0.94;
-    } else if (movement > 0.006) {
-      alpha = 0.82;
-    } else {
-      alpha = 0.65;
-    }
+  alpha = 0.96;
+} else if (movement > 0.015) {
+  alpha = 0.90;
+} else if (movement > 0.006) {
+  alpha = 0.78;
+} else {
+  alpha = 0.62;
+}
 
     return {
       ...target,
