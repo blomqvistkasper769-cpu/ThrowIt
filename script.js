@@ -754,7 +754,6 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
 
   previousRawLandmarks = rawLandmarks.map(point => ({ ...point }));
   previousSampleTime = sampleTime;
-}
 // =====================================
 // TEST AI ON VIDEO
 // =====================================
