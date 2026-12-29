@@ -851,26 +851,23 @@ window.testPoseOnVideo = async function() {
   }
 
   // =====================================
-  // CREATE A SCALED BITMAP DIRECTLY
+  // CREATE A SCALED BITMAP
   // =====================================
 
+  function createAnalysisBitmap() {
+    const width = analysisCanvas.width;
+    const height = analysisCanvas.height;
 
-async function createAnalysisBitmap() {
-  const width = analysisCanvas.width;
-  const height = analysisCanvas.height;
+    analysisCtx.drawImage(
+      video,
+      0,
+      0,
+      width,
+      height
+    );
 
-  // Scale the video frame to 256px using canvas.
-  analysisCtx.drawImage(
-    video,
-    0,
-    0,
-    width,
-    height
-  );
-
-  // Transfer the scaled image to the worker.
-  return await createImageBitmap(analysisCanvas);
-}
+    return createImageBitmap(analysisCanvas);
+  }
 
   // =====================================
   // SEND FRAME TO WORKER
@@ -885,7 +882,6 @@ async function createAnalysisBitmap() {
       return;
     }
 
-    // Never build a backlog of old frames.
     if (workerFramePending) return;
 
     const now = performance.now();
@@ -918,7 +914,6 @@ async function createAnalysisBitmap() {
         return;
       }
 
-      // Fallback runs on the main thread.
       if (workerFailed && fallbackReady) {
         if (now - lastDetectionTime < 1000 / 60) return;
 
