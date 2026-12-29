@@ -425,22 +425,29 @@ async function initializeThrowItAI() {
   try {
     console.log("ThrowIt AI is loading...");
 
-    const vision = await FilesetResolver.forVisionTasks(
+    await window.ThrowItPoseReady;
+
+    if (!window.ThrowItPose) {
+      throw new Error("MediaPipe library is not available.");
+    }
+
+    const vision = await window.ThrowItPose.FilesetResolver.forVisionTasks(
       "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
     );
 
-    throwItPoseLandmarker = await PoseLandmarker.createFromOptions(
-      vision,
-      {
-        baseOptions: {
-          modelAssetPath:
-            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-          delegate: "CPU"
-        },
-        runningMode: "VIDEO",
-        numPoses: 1
-      }
-    );
+    throwItPoseLandmarker =
+      await window.ThrowItPose.PoseLandmarker.createFromOptions(
+        vision,
+        {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+            delegate: "CPU"
+          },
+          runningMode: "VIDEO",
+          numPoses: 1
+        }
+      );
 
     window.throwItPoseLandmarker = throwItPoseLandmarker;
     poseReady = true;
@@ -527,9 +534,7 @@ window.testPoseOnVideo = function() {
       landmarks[wristIndex]
     ];
 
-    if (points.some(point =>
-      !point || point.visibility < 0.35
-    )) return;
+    if (points.some(point => !point || point.visibility < 0.35)) return;
 
     ctx.beginPath();
 
@@ -575,9 +580,7 @@ window.testPoseOnVideo = function() {
   }
 
   function analyzeFrame() {
-    if (!poseReady || detecting || video.paused || video.ended) {
-      return;
-    }
+    if (!poseReady || detecting || video.paused || video.ended) return;
 
     const now = performance.now();
 
@@ -589,10 +592,7 @@ window.testPoseOnVideo = function() {
     try {
       const start = performance.now();
 
-      const result = throwItPoseLandmarker.detectForVideo(
-        video,
-        now
-      );
+      const result = throwItPoseLandmarker.detectForVideo(video, now);
 
       const analysisTime = performance.now() - start;
 
