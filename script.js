@@ -33,18 +33,32 @@ let throwItAverageAI = 0;
 // PAGE NAVIGATION
 // =====================================
 
+
 window.showPage = function(page) {
-  const pages = ["home", "record", "professional", "saves", "exercises"];
+  const pages = [
+    "home",
+    "record",
+    "professional",
+    "saves",
+    "exercises",
+    "match",
+    "match-friend",
+    "match-online",
+    "match-dartbot",
+    "match-game"
+  ];
 
   pages.forEach(id => {
     const section = document.getElementById(id);
-    if (section) section.hidden = id !== page;
+
+    if (section) {
+      section.hidden = id !== page;
+    }
   });
+
+  console.log("ThrowIt page opened:", page);
 };
 
-// =====================================
-// VIDEO PREVIEW
-// =====================================
 
 function previewVideo(inputId, previewId) {
   const input = document.getElementById(inputId);
