@@ -547,3 +547,41 @@ async function testPoseModel() {
 
 checkPoseEngine();
 testPoseModel();
+window.testPoseOnVideo = async function () {
+  const video = document.getElementById("sidePreview");
+
+  if (!video || !video.src || video.readyState < 2) {
+    alert("Please upload your side video first.");
+    return;
+  }
+
+  if (!window.throwItPoseLandmarker) {
+    alert("AI model is not ready yet.");
+    return;
+  }
+
+  try {
+    const result = window.throwItPoseLandmarker.detectForVideo(
+      video,
+      performance.now()
+    );
+
+    const landmarks = result.landmarks?.[0];
+
+    if (!landmarks) {
+      console.log("No person detected.");
+      alert("No body detected. Try another video frame.");
+      return;
+    }
+
+    console.table({
+      shoulder: landmarks[12],
+      elbow: landmarks[14],
+      wrist: landmarks[16]
+    });
+
+    alert("Body detected! Check the Console for shoulder, elbow and wrist.");
+  } catch (error) {
+    console.error("Pose test failed:", error);
+  }
+};
