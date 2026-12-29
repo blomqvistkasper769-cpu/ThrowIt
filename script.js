@@ -825,7 +825,7 @@ window.testPoseOnVideo = async function() {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
-    const scale = Math.min(1, 256 / video.videoWidth);
+    const scale = Math.min(1, 160 / video.videoWidth);
 
     analysisCanvas.width = Math.round(video.videoWidth * scale);
     analysisCanvas.height = Math.round(video.videoHeight * scale);
