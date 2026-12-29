@@ -666,23 +666,37 @@ if (!window.throwItDebugTime || performance.now() - window.throwItDebugTime > 10
           }
         }
 
-        if (!smoothLandmarks) {
-          smoothLandmarks = newLandmarks.map(point => ({ ...point }));
-        } else {
-          smoothLandmarks = newLandmarks.map((target, index) => {
-            const previous = smoothLandmarks[index];
+       
+if (!smoothLandmarks) {
+  smoothLandmarks = newLandmarks.map(point => ({ ...point }));
+} else {
+  smoothLandmarks = newLandmarks.map((target, index) => {
+    const previous = smoothLandmarks[index];
 
-            if (!previous) return { ...target };
+    if (!previous) return { ...target };
 
-            const alpha = 0.97;
+    const alpha = 0.97;
+    const maxStep = 0.035;
 
-            return {
-              ...target,
-              x: previous.x + (target.x - previous.x) * alpha,
-              y: previous.y + (target.y - previous.y) * alpha,
-              z: previous.z + (target.z - previous.z) * alpha
-            };
-          });
+    function smoothPosition(oldValue, newValue) {
+      const difference = newValue - oldValue;
+      const limitedDifference = Math.max(
+        -maxStep,
+        Math.min(maxStep, difference)
+      );
+
+      return oldValue + limitedDifference * alpha;
+    }
+
+    return {
+      ...target,
+      x: smoothPosition(previous.x, target.x),
+      y: smoothPosition(previous.y, target.y),
+      z: smoothPosition(previous.z, target.z)
+    };
+  });
+}
+
         }
 
         previousRawLandmarks =
