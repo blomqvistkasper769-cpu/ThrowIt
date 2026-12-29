@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -50,7 +51,11 @@
       <h3>Side view</h3>
       <p>Upload a video filmed from the side.</p>
       <input type="file" accept="video/*" id="sideVideo">
-      <video id="sidePreview" controls hidden></video>
+
+      <div id="poseWrapper" class="pose-wrapper">
+        <video id="sidePreview" controls hidden></video>
+        <canvas id="poseCanvas"></canvas>
+      </div>
     </div>
 
     <div class="upload-box">
@@ -97,7 +102,6 @@
         </div>
 
         <p>Replay your throw and study your technique.</p>
-
         <button onclick="closeThrowPlayer()">Close player</button>
       </div>
     </div>
@@ -137,7 +141,6 @@ window.ThrowItPoseReady = Promise.resolve(true);
 
 console.log("MediaPipe loaded:", typeof FilesetResolver);
 
-// Start the main app after MediaPipe has loaded.
 const appScript = document.createElement("script");
 appScript.src = "./script.js";
 appScript.onload = () => console.log("ThrowIt app script loaded.");
