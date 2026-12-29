@@ -1,6 +1,6 @@
 
 // =====================================
-// THROWIT - POSE WORKER
+// THROWIT - OPTIMIZED POSE WORKER
 // =====================================
 
 const MEDIAPIPE_VERSION = "0.10.36-rc.20260613";
@@ -20,6 +20,17 @@ const MODEL_URL =
 
 let poseLandmarker = null;
 let initializing = false;
+
+// Performance tracking
+let totalAnalyses = 0;
+let lastStatsTime = performance.now();
+let analysisTimes = [];
+let lastVideoTime = -1;
+
+// Only one analysis runs at a time.
+// If a new frame arrives while busy, keep the newest one.
+let processing = false;
+let latestFrame = null;
 
 // =====================================
 // LOAD MEDIAPIPE
@@ -77,22 +88,13 @@ async function initialize() {
 }
 
 // =====================================
-// RECEIVE VIDEO FRAMES
+// PROCESS ONE FRAME
 // =====================================
 
-self.onmessage = async function(event) {
-  const data = event.data;
-
-  if (data.type === "init") {
-    await initialize();
-    return;
-  }
-
-  if (data.type !== "frame") return;
-
+function processFrame(data) {
   const bitmap = data.bitmap;
 
-  if (!poseLandmarker) {
+  if (!poseLandmarker || !bitmap) {
     if (bitmap) bitmap.close();
     return;
   }
@@ -107,13 +109,44 @@ self.onmessage = async function(event) {
 
     const analysisTime = performance.now() - start;
 
-    self.postMessage({
-      type: "result",
-      landmarks: result.landmarks?.[0] || null,
-      analysisTime: analysisTime,
-      timestamp: data.timestamp,
-      videoTime: data.videoTime
-    });
+    totalAnalyses++;
+    analysisTimes.push(analysisTime);
+
+    if (analysisTimes.length > 30) {
+      analysisTimes.shift();
+    }
+
+    const averageAnalysisTime =
+      analysisTimes.reduce((sum, value) => sum + value, 0) /
+      analysisTimes.length;
+
+    const now = performance.now();
+
+    if (now - lastStatsTime >= 1000) {
+      const actualAIFrames = totalAnalyses;
+
+      self.postMessage({
+        type: "performance",
+        analysesPerSecond: actualAIFrames,
+        averageAnalysisTime: averageAnalysisTime
+      });
+
+      totalAnalyses = 0;
+      lastStatsTime = now;
+    }
+
+    // Ignore results older than the most recently processed video frame.
+    if (data.videoTime >= lastVideoTime) {
+      lastVideoTime = data.videoTime;
+
+      self.postMessage({
+        type: "result",
+        landmarks: result.landmarks?.[0] || null,
+        analysisTime: analysisTime,
+        timestamp: data.timestamp,
+        videoTime: data.videoTime
+      });
+    }
 
   } catch (error) {
     self.postMessage({
@@ -122,6 +155,62 @@ self.onmessage = async function(event) {
     });
 
   } finally {
-    if (bitmap) bitmap.close();
+    bitmap.close();
+  }
+}
+
+// =====================================
+// FRAME QUEUE
+// =====================================
+
+function handleFrame(data) {
+  if (!poseLandmarker) {
+    if (data.bitmap) data.bitmap.close();
+    return;
+  }
+
+  // Replace an older waiting frame with the newest one.
+  if (processing) {
+    if (latestFrame?.bitmap) {
+      latestFrame.bitmap.close();
+    }
+
+    latestFrame = data;
+    return;
+  }
+
+  processing = true;
+  processNextFrame(data);
+}
+
+function processNextFrame(data) {
+  try {
+    processFrame(data);
+  } finally {
+    if (latestFrame) {
+      const next = latestFrame;
+      latestFrame = null;
+
+      processNextFrame(next);
+    } else {
+      processing = false;
+    }
+  }
+}
+
+// =====================================
+// RECEIVE MESSAGES
+// =====================================
+
+self.onmessage = async function(event) {
+  const data = event.data;
+
+  if (data.type === "init") {
+    await initialize();
+    return;
+  }
+
+  if (data.type === "frame") {
+    handleFrame(data);
   }
 };
