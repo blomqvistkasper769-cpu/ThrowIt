@@ -545,6 +545,12 @@ window.testPoseOnVideo = async function() {
 
   const ctx = canvas.getContext("2d");
 
+  // Smaller image for AI analysis
+  const analysisCanvas = document.createElement("canvas");
+  const analysisCtx = analysisCanvas.getContext("2d");
+
+  const ANALYSIS_WIDTH = 256;
+
   let animationId = null;
   let lastDetectionTime = 0;
   let lastPerformanceLog = 0;
@@ -562,6 +568,11 @@ window.testPoseOnVideo = async function() {
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
     }
+
+    analysisCanvas.width = ANALYSIS_WIDTH;
+    analysisCanvas.height = Math.round(
+      ANALYSIS_WIDTH * video.videoHeight / video.videoWidth
+    );
   }
 
   function smoothPose(newLandmarks) {
@@ -578,7 +589,7 @@ window.testPoseOnVideo = async function() {
         point.y - previous.y
       );
 
-      const alpha = Math.min(1,0, 0.95 + movement * 2);
+      const alpha = Math.min(1, 0.95 + movement * 2);
 
       previous.x += (point.x - previous.x) * alpha;
       previous.y += (point.y - previous.y) * alpha;
@@ -656,8 +667,20 @@ window.testPoseOnVideo = async function() {
       const startTime = performance.now();
 
       try {
+        // Send the smaller image to MediaPipe
+        analysisCtx.drawImage(
+          video,
+          0,
+          0,
+          analysisCanvas.width,
+          analysisCanvas.height
+        );
+
         const result =
-          window.throwItPoseLandmarker.detectForVideo(video, now);
+          window.throwItPoseLandmarker.detectForVideo(
+            analysisCanvas,
+            now
+          );
 
         const landmarks = result.landmarks?.[0];
 
