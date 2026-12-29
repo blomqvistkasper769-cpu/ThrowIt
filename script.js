@@ -519,7 +519,7 @@ async function initializeFallbackAI() {
     }
 
     const vision = await window.ThrowItPose.FilesetResolver.forVisionTasks(
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.36-rc.20260613/wasm"
     );
 
     fallbackPoseLandmarker =
