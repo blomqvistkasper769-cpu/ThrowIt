@@ -1,6 +1,6 @@
 
 importScripts(
-  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.36-rc.20260613/vision_bundle.js"
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.js"
 );
 
 let poseLandmarker = null;
@@ -9,25 +9,22 @@ async function initialize() {
   try {
     self.postMessage({ type: "loading" });
 
-    const vision = await Vision.FilesetResolver.forVisionTasks(
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.36-rc.20260613/wasm"
+    const vision = await FilesetResolver.forVisionTasks(
+      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
     );
 
-    poseLandmarker = await Vision.PoseLandmarker.createFromOptions(
-      vision,
-      {
-        baseOptions: {
-          modelAssetPath:
-            "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-          delegate: "CPU"
-        },
-        runningMode: "VIDEO",
-        numPoses: 1
-      }
-    );
+    poseLandmarker = await PoseLandmarker.createFromOptions(vision, {
+      baseOptions: {
+        modelAssetPath:
+          "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+        delegate: "CPU"
+      },
+      runningMode: "VIDEO",
+      numPoses: 1
+    });
 
     self.postMessage({ type: "ready" });
-    console.log("ThrowIt worker AI ready!");
+    console.log("ThrowIt AI worker ready!");
 
   } catch (error) {
     self.postMessage({
