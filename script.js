@@ -416,9 +416,7 @@ window.saveThrowClip = function() {
 // THROWIT AI - WEB WORKER
 // =====================================
 
-const poseWorker = new Worker("./pose-worker.js", {
-  type: "module"
-});
+const poseWorker = new Worker("./pose-worker.js");
 
 let workerReady = false;
 let workerBusy = false;
