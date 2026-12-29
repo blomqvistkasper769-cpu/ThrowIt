@@ -1,4 +1,3 @@
-
 // =====================================
 // THROWIT - MAIN JAVASCRIPT
 // =====================================
@@ -529,6 +528,9 @@ window.testPoseOnVideo = function() {
   let fpsFrames = 0;
   let fpsLastTime = performance.now();
 
+  // Analyze every other animation frame
+  let skipAnalysisFrame = false;
+
   function resizeCanvas() {
     if (!video.videoWidth || !video.videoHeight) return;
 
@@ -751,7 +753,13 @@ window.testPoseOnVideo = function() {
     }
 
     if (!video.paused) {
-      analyzeFrame();
+      // Run AI analysis on every other animation frame.
+      // Continue drawing the last detected pose between analyses.
+      if (!skipAnalysisFrame) {
+        analyzeFrame();
+      }
+
+      skipAnalysisFrame = !skipAnalysisFrame;
     }
 
     drawPose();
@@ -768,6 +776,7 @@ window.testPoseOnVideo = function() {
 
     fpsFrames = 0;
     fpsLastTime = performance.now();
+    skipAnalysisFrame = false;
 
     animationId = requestAnimationFrame(animate);
   });
@@ -786,6 +795,7 @@ window.testPoseOnVideo = function() {
     previousRawLandmarks = null;
     previousSampleTime = null;
     lastDetectionTime = 0;
+    skipAnalysisFrame = false;
 
     drawPose();
 
