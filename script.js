@@ -1,4 +1,3 @@
-
 // =====================================
 // THROWIT - MAIN JAVASCRIPT
 // =====================================
@@ -33,7 +32,6 @@ let throwItAverageAI = 0;
 // PAGE NAVIGATION
 // =====================================
 
-
 window.showPage = function(page) {
   const pages = [
     "home",
@@ -59,6 +57,697 @@ window.showPage = function(page) {
   console.log("ThrowIt page opened:", page);
 };
 
+// =====================================
+// 501 MATCH SYSTEM
+// =====================================
+
+let matchState = null;
+let selectedMultiplier = 1;
+let currentDarts = [];
+let matchEntryMode = "total";
+
+// =====================================
+// START MATCH
+// =====================================
+
+window.start501Match = function() {
+  const player1Input = document.getElementById("player1Name");
+  const player2Input = document.getElementById("player2Name");
+  const legsInput = document.getElementById("bestOfLegs");
+  const setsInput = document.getElementById("bestOfSets");
+  const gameInInput = document.getElementById("gameIn");
+  const gameOutInput = document.getElementById("gameOut");
+
+  if (
+    !player1Input ||
+    !player2Input ||
+    !legsInput ||
+    !setsInput ||
+    !gameInInput ||
+    !gameOutInput
+  ) {
+    console.error("Match settings are missing.");
+    return;
+  }
+
+  const player1Name = player1Input.value.trim() || "Player 1";
+  const player2Name = player2Input.value.trim() || "Player 2";
+
+  matchState = {
+    players: [
+      {
+        name: player1Name,
+        remaining: 501,
+        legs: 0,
+        sets: 0,
+        hasStarted: gameInInput.value === "single"
+      },
+      {
+        name: player2Name,
+        remaining: 501,
+        legs: 0,
+        sets: 0,
+        hasStarted: gameInInput.value === "single"
+      }
+    ],
+
+    currentPlayer: 0,
+    legNumber: 1,
+    setNumber: 1,
+
+    bestOfLegs: Number(legsInput.value),
+    bestOfSets: Number(setsInput.value),
+
+    gameIn: gameInInput.value,
+    gameOut: gameOutInput.value,
+
+    startingScore: 501,
+    turnStartScore: 501,
+
+    history: [],
+    finished: false
+  };
+
+  currentDarts = [];
+  selectedMultiplier = 1;
+
+  setMatchEntryMode("total");
+  updateMatchDisplay();
+  updateMatchDartSlots();
+
+  const finishBox = document.getElementById("matchFinishBox");
+  const entryArea = document.getElementById("matchEntryArea");
+
+  if (finishBox) finishBox.hidden = true;
+  if (entryArea) entryArea.hidden = false;
+
+  setMatchMessage("Match started. " + player1Name + " throws first.");
+
+  const totalInput = document.getElementById("totalScoreInput");
+  if (totalInput) totalInput.value = "";
+
+  window.showPage("match-game");
+};
+
+// =====================================
+// UPDATE SCOREBOARD
+// =====================================
+
+function updateMatchDisplay() {
+  if (!matchState) return;
+
+  matchState.players.forEach((player, index) => {
+    const card = document.getElementById("matchPlayerCard" + index);
+    const name = document.getElementById("matchPlayerName" + index);
+    const turn = document.getElementById("matchTurn" + index);
+    const remaining = document.getElementById("matchRemaining" + index);
+    const details = document.getElementById("matchPlayerDetails" + index);
+
+    if (name) name.textContent = player.name;
+
+    if (remaining) {
+      remaining.textContent = player.remaining;
+    }
+
+    if (details) {
+      details.textContent =
+        "Legs: " + player.legs +
+        " · Sets: " + player.sets +
+        (player.hasStarted ? "" : " · Needs double in");
+    }
+
+    if (card) {
+      card.classList.toggle(
+        "active",
+        index === matchState.currentPlayer
+      );
+    }
+
+    if (turn) {
+      turn.textContent =
+        index === matchState.currentPlayer
+          ? "● YOUR TURN"
+          : "WAITING";
+    }
+  });
+
+  const info = document.getElementById("matchInfo");
+
+  if (info) {
+    info.textContent =
+      "Leg " + matchState.legNumber +
+      " · Set " + matchState.setNumber +
+      " · " +
+      (matchState.gameIn === "double" ? "Double In" : "Single In") +
+      " · " +
+      (matchState.gameOut === "double" ? "Double Out" : "Single Out");
+  }
+}
+
+// =====================================
+// MATCH MESSAGE
+// =====================================
+
+function setMatchMessage(message) {
+  const element = document.getElementById("matchMessage");
+
+  if (element) {
+    element.textContent = message;
+  }
+}
+
+// =====================================
+// CHANGE INPUT MODE
+// =====================================
+
+window.setMatchEntryMode = function(mode) {
+  matchEntryMode = mode;
+
+  const totalPanel = document.getElementById("totalScorePanel");
+  const dartsPanel = document.getElementById("individualDartsPanel");
+  const totalTab = document.getElementById("totalScoreTab");
+  const dartsTab = document.getElementById("individualDartsTab");
+
+  if (totalPanel) totalPanel.hidden = mode !== "total";
+  if (dartsPanel) dartsPanel.hidden = mode !== "darts";
+
+  if (totalTab) totalTab.classList.toggle("active", mode === "total");
+  if (dartsTab) dartsTab.classList.toggle("active", mode === "darts");
+
+  setMatchMessage("");
+};
+
+// =====================================
+// TOTAL SCORE ENTRY
+// =====================================
+
+window.submitTotalScore = function() {
+  if (!matchState || matchState.finished) return;
+
+  const input = document.getElementById("totalScoreInput");
+  if (!input) return;
+
+  const score = Number(input.value);
+
+  if (
+    input.value.trim() === "" ||
+    !Number.isInteger(score) ||
+    score < 0 ||
+    score > 180
+  ) {
+    setMatchMessage("Enter a score between 0 and 180.");
+    return;
+  }
+
+  const player = matchState.players[matchState.currentPlayer];
+
+  if (!player.hasStarted && matchState.gameIn === "double") {
+    setMatchMessage("Use Individual Darts to hit your first double.");
+    return;
+  }
+
+  const newScore = player.remaining - score;
+
+  if (newScore === 0 && matchState.gameOut === "double") {
+    setMatchMessage("Use Individual Darts to finish on a double.");
+    return;
+  }
+
+  if (
+    newScore < 0 ||
+    newScore === 1 ||
+    (newScore === 0 && matchState.gameOut === "double")
+  ) {
+    finishTurn(score, true, "BUST! Score returned to the start of the turn.");
+    input.value = "";
+    return;
+  }
+
+  finishTurn(score, false, "Scored " + score + ".");
+  input.value = "";
+};
+
+// =====================================
+// MULTIPLIER SELECTION
+// =====================================
+
+window.setMatchMultiplier = function(multiplier) {
+  if (![1, 2, 3].includes(multiplier)) return;
+
+  selectedMultiplier = multiplier;
+
+  document.getElementById("multiplierSingle")
+    ?.classList.toggle("active", multiplier === 1);
+
+  document.getElementById("multiplierDouble")
+    ?.classList.toggle("active", multiplier === 2);
+
+  document.getElementById("multiplierTriple")
+    ?.classList.toggle("active", multiplier === 3);
+};
+
+// =====================================
+// ADD INDIVIDUAL DART
+// =====================================
+
+window.addMatchDart = function(number) {
+  if (!matchState || matchState.finished) return;
+
+  if (currentDarts.length >= 3) return;
+
+  if (
+    !Number.isInteger(number) ||
+    number < 0 ||
+    number > 25
+  ) {
+    return;
+  }
+
+  if (number === 25 && selectedMultiplier === 3) {
+    setMatchMessage("Triple 25 is not available.");
+    return;
+  }
+
+  if (number === 0) {
+    currentDarts.push({
+      number: 0,
+      multiplier: 1,
+      score: 0,
+      isDouble: false
+    });
+  } else {
+    currentDarts.push({
+      number,
+      multiplier: selectedMultiplier,
+      score: number * selectedMultiplier,
+      isDouble: selectedMultiplier === 2
+    });
+  }
+
+  updateMatchDartSlots();
+
+  const total = currentDarts.reduce(
+    (sum, dart) => sum + dart.score,
+    0
+  );
+
+  const status = document.getElementById("matchDartStatus");
+
+  if (status) {
+    status.textContent =
+      "Turn score: " + total +
+      " · Darts: " + currentDarts.length + "/3";
+  }
+
+  if (currentDarts.length === 3) {
+    submitIndividualTurn();
+  }
+};
+
+// =====================================
+// UPDATE DART SLOTS
+// =====================================
+
+function updateMatchDartSlots() {
+  for (let i = 0; i < 3; i++) {
+    const slot = document.getElementById("matchDartSlot" + i);
+
+    if (!slot) continue;
+
+    const dart = currentDarts[i];
+
+    if (dart) {
+      let label = "MISS";
+
+      if (dart.number > 0) {
+        const multiplierName =
+          dart.multiplier === 1 ? "S" :
+          dart.multiplier === 2 ? "D" : "T";
+
+        label = multiplierName + dart.number;
+      }
+
+      slot.innerHTML =
+        "Dart " + (i + 1) +
+        "<strong>" + label + " (" + dart.score + ")</strong>";
+
+      slot.classList.remove("current");
+    } else {
+      slot.innerHTML =
+        "Dart " + (i + 1) +
+        "<strong>—</strong>";
+
+      slot.classList.toggle(
+        "current",
+        i === currentDarts.length
+      );
+    }
+  }
+}
+
+// =====================================
+// UNDO CURRENT DART
+// =====================================
+
+window.undoMatchDart = function() {
+  if (currentDarts.length === 0) return;
+
+  currentDarts.pop();
+
+  updateMatchDartSlots();
+
+  const total = currentDarts.reduce(
+    (sum, dart) => sum + dart.score,
+    0
+  );
+
+  const status = document.getElementById("matchDartStatus");
+
+  if (status) {
+    status.textContent =
+      "Turn score: " + total +
+      " · Darts: " + currentDarts.length + "/3";
+  }
+
+  setMatchMessage("Last dart removed.");
+};
+
+// =====================================
+// CLEAR CURRENT DARTS
+// =====================================
+
+window.clearMatchDarts = function() {
+  currentDarts = [];
+
+  updateMatchDartSlots();
+
+  const status = document.getElementById("matchDartStatus");
+
+  if (status) {
+    status.textContent = "Choose your first dart.";
+  }
+
+  setMatchMessage("Darts cleared.");
+};
+
+// =====================================
+// SUBMIT INDIVIDUAL TURN
+// =====================================
+
+function submitIndividualTurn() {
+  if (!matchState || currentDarts.length !== 3) return;
+
+  const player = matchState.players[matchState.currentPlayer];
+
+  let score = 0;
+  let hasStarted = player.hasStarted;
+  let lastScoringDart = null;
+
+  for (const dart of currentDarts) {
+    if (!hasStarted) {
+      if (dart.isDouble) {
+        hasStarted = true;
+        lastScoringDart = dart;
+        score += dart.score;
+      }
+    } else {
+      score += dart.score;
+
+      if (dart.score > 0) {
+        lastScoringDart = dart;
+      }
+    }
+  }
+
+  const newScore = player.remaining - score;
+
+  const checkoutIsDouble =
+    lastScoringDart !== null &&
+    lastScoringDart.isDouble;
+
+  if (
+    newScore < 0 ||
+    newScore === 1 ||
+    (
+      newScore === 0 &&
+      matchState.gameOut === "double" &&
+      !checkoutIsDouble
+    )
+  ) {
+    currentDarts = [];
+    updateMatchDartSlots();
+
+    finishTurn(
+      0,
+      true,
+      "BUST! Your score returns to the start of the turn."
+    );
+
+    return;
+  }
+
+  player.hasStarted = hasStarted;
+
+  if (newScore === 0) {
+    currentDarts = [];
+    updateMatchDartSlots();
+
+    finishLeg(matchState.currentPlayer);
+    return;
+  }
+
+  currentDarts = [];
+
+  updateMatchDartSlots();
+
+  finishTurn(score, false, "Scored " + score + ".");
+}
+
+// =====================================
+// FINISH TURN
+// =====================================
+
+function finishTurn(score, isBust, message) {
+  if (!matchState || matchState.finished) return;
+
+  const playerIndex = matchState.currentPlayer;
+  const player = matchState.players[playerIndex];
+
+  const oldRemaining = player.remaining;
+  const oldHasStarted = player.hasStarted;
+
+  matchState.history.push({
+    type: "turn",
+    playerIndex,
+    oldRemaining,
+    oldHasStarted,
+    score,
+    isBust,
+    previousPlayer: playerIndex
+  });
+
+  if (isBust) {
+    player.remaining = matchState.turnStartScore;
+  } else {
+    player.remaining -= score;
+  }
+
+  currentDarts = [];
+
+  matchState.currentPlayer = 1 - playerIndex;
+
+  matchState.turnStartScore =
+    matchState.players[matchState.currentPlayer].remaining;
+
+  updateMatchDisplay();
+  updateMatchDartSlots();
+
+  const status = document.getElementById("matchDartStatus");
+
+  if (status) {
+    status.textContent = "Choose your first dart.";
+  }
+
+  setMatchMessage(message);
+
+  const totalInput = document.getElementById("totalScoreInput");
+  if (totalInput) totalInput.value = "";
+}
+
+// =====================================
+// FINISH LEG
+// =====================================
+
+function finishLeg(winnerIndex) {
+  if (!matchState || matchState.finished) return;
+
+  const winner = matchState.players[winnerIndex];
+
+  matchState.history.push({
+    type: "leg",
+    winnerIndex,
+    previousPlayer: matchState.currentPlayer
+  });
+
+  winner.legs++;
+
+  const legsNeeded =
+    Math.floor(matchState.bestOfLegs / 2) + 1;
+
+  if (winner.legs >= legsNeeded) {
+    winner.sets++;
+
+    matchState.players.forEach(player => {
+      player.legs = 0;
+    });
+
+    const setsNeeded =
+      Math.floor(matchState.bestOfSets / 2) + 1;
+
+    if (winner.sets >= setsNeeded) {
+      finishMatch(winnerIndex);
+      return;
+    }
+
+    matchState.setNumber++;
+  }
+
+  matchState.legNumber++;
+
+  resetLeg();
+
+  updateMatchDisplay();
+
+  setMatchMessage(
+    winner.name + " wins the leg! New leg starting."
+  );
+}
+
+// =====================================
+// RESET LEG
+// =====================================
+
+function resetLeg() {
+  matchState.players.forEach(player => {
+    player.remaining = matchState.startingScore;
+    player.hasStarted = matchState.gameIn === "single";
+  });
+
+  matchState.currentPlayer = 1;
+  matchState.turnStartScore =
+    matchState.players[1].remaining;
+
+  currentDarts = [];
+
+  updateMatchDartSlots();
+}
+
+// =====================================
+// FINISH MATCH
+// =====================================
+
+function finishMatch(winnerIndex) {
+  matchState.finished = true;
+
+  const winner = matchState.players[winnerIndex];
+
+  const finishBox = document.getElementById("matchFinishBox");
+  const entryArea = document.getElementById("matchEntryArea");
+  const winnerText = document.getElementById("matchWinnerText");
+  const details = document.getElementById("matchFinishDetails");
+
+  if (finishBox) finishBox.hidden = false;
+  if (entryArea) entryArea.hidden = true;
+
+  if (winnerText) {
+    winnerText.textContent = winner.name + " Wins!";
+  }
+
+  if (details) {
+    details.textContent =
+      "Final result: " +
+      winner.sets + " sets won.";
+  }
+
+  updateMatchDisplay();
+}
+
+// =====================================
+// UNDO LAST TURN
+// =====================================
+
+window.undoMatchTurn = function() {
+  if (!matchState || matchState.history.length === 0) {
+    setMatchMessage("Nothing to undo.");
+    return;
+  }
+
+  if (matchState.finished) {
+    setMatchMessage("Start a new match to continue.");
+    return;
+  }
+
+  const last = matchState.history.pop();
+
+  if (last.type === "turn") {
+    const player = matchState.players[last.playerIndex];
+
+    player.remaining = last.oldRemaining;
+    player.hasStarted = last.oldHasStarted;
+
+    matchState.currentPlayer = last.playerIndex;
+    matchState.turnStartScore = last.oldRemaining;
+
+    currentDarts = [];
+
+    updateMatchDisplay();
+    updateMatchDartSlots();
+
+    setMatchMessage("Last turn undone.");
+    return;
+  }
+
+  if (last.type === "leg") {
+    const winner = matchState.players[last.winnerIndex];
+
+    if (winner.legs > 0) {
+      winner.legs--;
+    }
+
+    if (winner.sets > 0 && winner.legs === 0) {
+      winner.sets--;
+    }
+
+    matchState.legNumber = Math.max(1, matchState.legNumber - 1);
+    matchState.currentPlayer = last.previousPlayer;
+
+    matchState.players.forEach(player => {
+      player.remaining = matchState.startingScore;
+      player.hasStarted = matchState.gameIn === "single";
+    });
+
+    matchState.turnStartScore =
+      matchState.players[matchState.currentPlayer].remaining;
+
+    updateMatchDisplay();
+
+    setMatchMessage("Last leg result undone.");
+  }
+};
+
+// =====================================
+// RESTART MATCH
+// =====================================
+
+window.confirmRestartMatch = function() {
+  if (confirm("Are you sure you want to restart this match?")) {
+    start501Match();
+  }
+};
+
+// =====================================
+// VIDEO PREVIEW
+// =====================================
 
 function previewVideo(inputId, previewId) {
   const input = document.getElementById(inputId);
@@ -659,7 +1348,6 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
       dz * dz
     );
 
-    // Fast response with slightly more smoothing during small movements.
     const alpha = Math.min(1, 0.95 + movement * 2);
 
     const x = state.x + dx * alpha;
