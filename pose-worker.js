@@ -1,8 +1,9 @@
 
-import {
-  FilesetResolver,
-  PoseLandmarker
-} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
+importScripts(
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.js"
+);
+
+const { FilesetResolver, PoseLandmarker } = Vision;
 
 let poseLandmarker = null;
 
@@ -25,6 +26,7 @@ async function initialize() {
     });
 
     self.postMessage({ type: "ready" });
+    console.log("ThrowIt AI worker ready!");
 
   } catch (error) {
     self.postMessage({
