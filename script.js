@@ -468,7 +468,7 @@ function failWorker(reason) {
 
 function initializeThrowItWorker() {
   try {
-    poseWorker = new Worker("./pose-worker.js?v=20261229e");
+    poseWorker = new Worker("./pose-worker.js?v=20261229f");
 
     poseWorker.onmessage = function(event) {
       const data = event.data;
