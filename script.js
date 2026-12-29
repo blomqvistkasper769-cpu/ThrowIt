@@ -435,7 +435,7 @@ let previousSampleTime = null;
 let landmarkTransitionFrom = null;
 let landmarkTransitionTo = null;
 let landmarkTransitionStart = 0;
-let landmarkTransitionDuration = 20;
+let landmarkTransitionDuration = 15;
 
 let fallbackPoseLandmarker = null;
 let fallbackReady = false;
@@ -597,7 +597,7 @@ function getDisplayedLandmarks(now = performance.now()) {
 }
 
 // =====================================
-// PROCESS LANDMARKS - FASTER WRIST TRACKING
+// PROCESS LANDMARKS - FAST ADAPTIVE TRACKING
 // =====================================
 
 function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
@@ -619,17 +619,6 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
     interval = 1 / 30;
   }
 
-  const dt = Math.max(0.001, Math.min(0.5, interval));
-
-  const derivativeCutoff = 1.0;
-
-  function smoothingAlpha(cutoff, deltaTime) {
-    const safeCutoff = Math.max(0.001, cutoff);
-    const tau = 1 / (2 * Math.PI * safeCutoff);
-
-    return 1 / (1 + tau / deltaTime);
-  }
-
   if (
     !updateLandmarks.filterState ||
     updateLandmarks.filterState.length !== rawLandmarks.length
@@ -637,13 +626,7 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
     updateLandmarks.filterState = rawLandmarks.map(point => ({
       x: point.x,
       y: point.y,
-      z: point.z,
-      rawX: point.x,
-      rawY: point.y,
-      rawZ: point.z,
-      dx: 0,
-      dy: 0,
-      dz: 0
+      z: point.z
     }));
   }
 
@@ -652,49 +635,27 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
   const filteredLandmarks = rawLandmarks.map((target, index) => {
     const state = updateLandmarks.filterState[index];
 
-    const rawDx = (target.x - state.rawX) / dt;
-    const rawDy = (target.y - state.rawY) / dt;
-    const rawDz = (target.z - state.rawZ) / dt;
+    const dx = target.x - state.x;
+    const dy = target.y - state.y;
+    const dz = target.z - state.z;
 
-    const derivativeAlpha = smoothingAlpha(
-      derivativeCutoff,
-      dt
-    );
-
-    const dx = state.dx + derivativeAlpha * (rawDx - state.dx);
-    const dy = state.dy + derivativeAlpha * (rawDy - state.dy);
-    const dz = state.dz + derivativeAlpha * (rawDz - state.dz);
-
-    const speed = Math.sqrt(
+    const movement = Math.sqrt(
       dx * dx +
       dy * dy +
       dz * dz
     );
 
-    // Wrist landmarks: 15 = left wrist, 16 = right wrist.
-    // They need faster response because they move the most during a throw.
-    const isWrist = index === 15 || index === 16;
+    // Fast response with slightly more smoothing during small movements.
+    const alpha = Math.min(1, 0.95 + movement * 2);
 
-    const minCutoff = isWrist ? 2.8 : 1.3;
-    const beta = isWrist ? 1.0 : 0.35;
-
-    const cutoff = minCutoff + beta * speed;
-    const alpha = smoothingAlpha(cutoff, dt);
-
-    const x = state.x + alpha * (target.x - state.x);
-    const y = state.y + alpha * (target.y - state.y);
-    const z = state.z + alpha * (target.z - state.z);
+    const x = state.x + dx * alpha;
+    const y = state.y + dy * alpha;
+    const z = state.z + dz * alpha;
 
     updateLandmarks.filterState[index] = {
       x,
       y,
-      z,
-      rawX: target.x,
-      rawY: target.y,
-      rawZ: target.z,
-      dx,
-      dy,
-      dz
+      z
     };
 
     return {
@@ -715,9 +676,7 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
 
   landmarkTransitionStart = now;
 
-  landmarkTransitionDuration = interval > 0
-    ? Math.max(12, Math.min(18, interval * 1000 * 0.12))
-    : 12;
+  landmarkTransitionDuration = 15;
 
   smoothLandmarks = filteredLandmarks;
 
@@ -825,7 +784,7 @@ window.testPoseOnVideo = async function() {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
-    const scale = Math.min(1, 160 / video.videoWidth);
+    const scale = Math.min(1, 256 / video.videoWidth);
 
     analysisCanvas.width = Math.round(video.videoWidth * scale);
     analysisCanvas.height = Math.round(video.videoHeight * scale);
