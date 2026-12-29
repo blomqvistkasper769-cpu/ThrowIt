@@ -667,6 +667,7 @@ if (!window.throwItDebugTime || performance.now() - window.throwItDebugTime > 10
         }
 
        
+
 if (!smoothLandmarks) {
   smoothLandmarks = newLandmarks.map(point => ({ ...point }));
 } else {
@@ -695,6 +696,8 @@ if (!smoothLandmarks) {
       z: smoothPosition(previous.z, target.z)
     };
   });
+}
+
 }
 
         }
