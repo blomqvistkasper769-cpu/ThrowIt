@@ -1,5 +1,5 @@
 // =====================================
-// THROWIT - GPU / CPU POSE WORKER
+// THROWIT - CPU OPTIMIZED POSE WORKER
 // =====================================
 
 const MEDIAPIPE_VERSION = "0.10.36-rc.20260613";
@@ -18,8 +18,10 @@ const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 
 let poseLandmarker = null;
+let PoseLandmarkerClass = null;
 let initializing = false;
-let activeDelegate = "unknown";
+
+const ACTIVE_DELEGATE = "CPU";
 
 // =====================================
 // PERFORMANCE TRACKING
@@ -33,13 +35,13 @@ let analysisTimes = [];
 // CREATE AI MODEL
 // =====================================
 
-async function createPoseModel(vision, delegate) {
-  return await PoseLandmarker.createFromOptions(
+async function createPoseModel(vision) {
+  return await PoseLandmarkerClass.createFromOptions(
     vision,
     {
       baseOptions: {
         modelAssetPath: MODEL_URL,
-        delegate: delegate
+        delegate: ACTIVE_DELEGATE
       },
       runningMode: "VIDEO",
       numPoses: 1
@@ -60,60 +62,35 @@ async function initialize() {
     self.postMessage({ type: "loading" });
 
     console.log("Loading MediaPipe:", MEDIAPIPE_VERSION);
+    console.log("ThrowIt: Starting CPU mode...");
 
     importScripts(MEDIAPIPE_BUNDLE);
 
-    const { FilesetResolver, PoseLandmarker } = Vision;
+    const visionClasses = self.Vision;
 
-    if (!FilesetResolver || !PoseLandmarker) {
+    if (
+      !visionClasses ||
+      !visionClasses.FilesetResolver ||
+      !visionClasses.PoseLandmarker
+    ) {
       throw new Error("MediaPipe classes could not be loaded.");
     }
 
-    const vision = await FilesetResolver.forVisionTasks(
-      MEDIAPIPE_WASM
-    );
+    PoseLandmarkerClass = visionClasses.PoseLandmarker;
 
-    // Try GPU first.
-    try {
-      console.log("ThrowIt: Trying GPU acceleration...");
-
-      poseLandmarker = await createPoseModel(
-        vision,
-        "GPU"
+    const vision =
+      await visionClasses.FilesetResolver.forVisionTasks(
+        MEDIAPIPE_WASM
       );
 
-      activeDelegate = "GPU";
-
-      console.log("ThrowIt: GPU acceleration ready!");
-
-    } catch (gpuError) {
-      console.warn(
-        "ThrowIt: GPU unavailable. Switching to CPU.",
-        gpuError
-      );
-
-      poseLandmarker = null;
-
-      // Automatically fall back to CPU.
-      poseLandmarker = await createPoseModel(
-        vision,
-        "CPU"
-      );
-
-      activeDelegate = "CPU";
-
-      console.log("ThrowIt: CPU fallback ready!");
-    }
+    poseLandmarker = await createPoseModel(vision);
 
     self.postMessage({
       type: "ready",
-      delegate: activeDelegate
+      delegate: ACTIVE_DELEGATE
     });
 
-    console.log(
-      "ThrowIt AI Worker ready using:",
-      activeDelegate
-    );
+    console.log("ThrowIt AI Worker ready using CPU!");
 
   } catch (error) {
     console.error("Worker initialization failed:", error);
@@ -175,7 +152,7 @@ function processFrame(data) {
         type: "performance",
         analysesPerSecond,
         averageAnalysisTime,
-        delegate: activeDelegate
+        delegate: ACTIVE_DELEGATE
       });
 
       totalAnalyses = 0;
