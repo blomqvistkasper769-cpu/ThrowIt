@@ -857,9 +857,8 @@ window.testPoseOnVideo = async function() {
     if (workerFramePending) return;
 
     const now = performance.now();
-
-    // Maximum 20 AI analyses per second.
-    if (now - lastDetectionTime < 50) return;
+  // Maximum 60 AI analyses per second.
+if (now - lastDetectionTime < 1000 / 60) return;
 
     lastDetectionTime = now;
 
