@@ -643,7 +643,7 @@ window.testPoseOnVideo = function() {
           if (interval > 0.001) {
             const prediction = Math.min(
               1.3,
-              (delay / interval) * 1.1
+              (delay / interval) * 1.05
             );
 if (!window.throwItDebugTime || performance.now() - window.throwItDebugTime > 1000) {
   console.log("THROWIT DEBUG:", {
