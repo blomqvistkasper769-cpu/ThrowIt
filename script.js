@@ -457,5 +457,3 @@ async function testPoseModel() {
     console.error("POSE MODEL ERROR:", error);
   }
 }
-
-testPoseModel();
