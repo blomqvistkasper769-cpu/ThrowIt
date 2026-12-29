@@ -412,57 +412,107 @@ window.saveThrowClip = function() {
 };
 
 // =====================================
-// MEDIAPIPE POSE ENGINE
+// THROWIT AI - WEB WORKER
 // =====================================
 
-async function checkPoseEngine() {
-  await window.ThrowItPoseReady;
+const poseWorker = new Worker("./pose-worker.js", {
+  type: "module"
+});
 
-  console.log(
-    "PoseLandmarker available:",
-    typeof window.ThrowItPose.PoseLandmarker === "function"
-  );
-}
+let workerReady = false;
+let workerBusy = false;
+let smoothLandmarks = null;
+let lastDetectionTime = 0;
+let lastPerformanceLog = 0;
+let pendingPoseTest = false;
 
-async function testPoseModel() {
-  await window.ThrowItPoseReady;
+poseWorker.onmessage = function(event) {
+  const data = event.data;
+
+  if (data.type === "loading") {
+    console.log("ThrowIt AI is loading...");
+  }
+
+  if (data.type === "ready") {
+    workerReady = true;
+    console.log("SUCCESS: ThrowIt AI worker ready!");
+  }
+
+  if (data.type === "error") {
+    workerBusy = false;
+    console.error("ThrowIt AI error:", data.message);
+  }
+
+  if (data.type === "result") {
+    workerBusy = false;
+
+    if (data.landmarks) {
+      smoothLandmarks = data.landmarks;
+
+      if (pendingPoseTest) {
+        console.table({
+          shoulder: data.landmarks[12],
+          elbow: data.landmarks[14],
+          wrist: data.landmarks[16]
+        });
+
+        alert("Body detected! Check the Console.");
+        pendingPoseTest = false;
+      }
+    }
+
+    const now = performance.now();
+
+    if (now - lastPerformanceLog >= 2000) {
+      console.log(
+        "ThrowIt AI analysis:",
+        Number(data.analysisTime).toFixed(1),
+        "ms"
+      );
+
+      lastPerformanceLog = now;
+    }
+  }
+};
+
+poseWorker.onerror = function(error) {
+  workerBusy = false;
+  console.error("ThrowIt worker failed:", error);
+};
+
+poseWorker.postMessage({ type: "init" });
+
+// =====================================
+// SEND VIDEO FRAME TO WORKER
+// =====================================
+
+async function sendPoseFrame(video, force = false) {
+  if (!workerReady || workerBusy) return;
+
+  if (!force && performance.now() - lastDetectionTime < 120) {
+    return;
+  }
+
+  workerBusy = true;
+  lastDetectionTime = performance.now();
 
   try {
-    console.log("Loading MediaPipe model...");
+    const bitmap = await createImageBitmap(video);
 
-    const vision =
-      await window.ThrowItPose.FilesetResolver.forVisionTasks(
-        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-      );
-
-    const poseLandmarker =
-      await window.ThrowItPose.PoseLandmarker.createFromOptions(
-        vision,
-        {
-          baseOptions: {
-            modelAssetPath:
-              "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
-            delegate: "CPU"
-          },
-          runningMode: "VIDEO",
-          numPoses: 1
-        }
-      );
-
-    window.throwItPoseLandmarker = poseLandmarker;
-
-    console.log("SUCCESS: Pose model loaded!");
+    poseWorker.postMessage({
+      type: "frame",
+      bitmap: bitmap,
+      timestamp: performance.now()
+    }, [bitmap]);
 
   } catch (error) {
-    console.error("POSE MODEL ERROR:", error);
+    workerBusy = false;
+    console.error("Could not send video frame:", error);
   }
 }
 
-checkPoseEngine();
-testPoseModel();
-
 // =====================================
-// TEST POSE ON VIDEO
+// TEST AI ON VIDEO
 // =====================================
 
 window.testPoseOnVideo = async function() {
@@ -473,36 +523,18 @@ window.testPoseOnVideo = async function() {
     return;
   }
 
-  if (!window.throwItPoseLandmarker) {
-    alert("AI model is not ready yet.");
+  if (!workerReady) {
+    alert("AI model is still loading. Please wait.");
     return;
   }
 
-  try {
-    const result = window.throwItPoseLandmarker.detectForVideo(
-      video,
-      performance.now()
-    );
-
-    const landmarks = result.landmarks?.[0];
-
-    if (!landmarks) {
-      console.log("No person detected.");
-      alert("No body detected. Try another video frame.");
-      return;
-    }
-
-    console.table({
-      shoulder: landmarks[12],
-      elbow: landmarks[14],
-      wrist: landmarks[16]
-    });
-
-    alert("Body detected! Check the Console for shoulder, elbow and wrist.");
-
-  } catch (error) {
-    console.error("Pose test failed:", error);
+  if (workerBusy) {
+    alert("AI is currently analyzing a frame. Please try again.");
+    return;
   }
+
+  pendingPoseTest = true;
+  await sendPoseFrame(video, true);
 };
 
 // =====================================
@@ -522,45 +554,12 @@ window.testPoseOnVideo = async function() {
   const ctx = canvas.getContext("2d");
 
   let animationId = null;
-  let lastDetectionTime = 0;
-  let lastPerformanceLog = 0;
-  let smoothLandmarks = null;
-
-  const DETECTION_INTERVAL = 33;
 
   function resizeCanvas() {
     if (!video.videoWidth || !video.videoHeight) return;
 
-    if (
-      canvas.width !== video.videoWidth ||
-      canvas.height !== video.videoHeight
-    ) {
-      canvas.width = video.videoWidth;
-      canvas.height = video.videoHeight;
-    }
-  }
-
-  function smoothPose(newLandmarks) {
-    if (!smoothLandmarks) {
-      smoothLandmarks = newLandmarks.map(point => ({ ...point }));
-      return;
-    }
-
-    newLandmarks.forEach((point, index) => {
-      const previous = smoothLandmarks[index];
-
-      const movement = Math.hypot(
-        point.x - previous.x,
-        point.y - previous.y
-      );
-
-      const alpha = Math.min(1, 0.95 + movement * 2);
-
-      previous.x += (point.x - previous.x) * alpha;
-      previous.y += (point.y - previous.y) * alpha;
-      previous.z += (point.z - previous.z) * alpha;
-      previous.visibility = point.visibility;
-    });
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
   }
 
   function drawArm(landmarks, shoulderIndex, elbowIndex, wristIndex) {
@@ -610,6 +609,7 @@ window.testPoseOnVideo = async function() {
 
       ctx.fillStyle = "#ffffff";
       ctx.fill();
+
       ctx.strokeStyle = "#39ff14";
       ctx.lineWidth = 3;
       ctx.stroke();
@@ -619,45 +619,11 @@ window.testPoseOnVideo = async function() {
   function drawPose() {
     if (!video.videoWidth || !video.videoHeight) return;
 
-    resizeCanvas();
-
-    const now = performance.now();
-
     if (
-      window.throwItPoseLandmarker &&
-      now - lastDetectionTime >= DETECTION_INTERVAL
+      canvas.width !== video.videoWidth ||
+      canvas.height !== video.videoHeight
     ) {
-      lastDetectionTime = now;
-
-      const startTime = performance.now();
-
-      try {
-        const result =
-          window.throwItPoseLandmarker.detectForVideo(video, now);
-
-        const landmarks = result.landmarks?.[0];
-
-        if (landmarks) {
-          smoothPose(landmarks);
-        } else {
-          smoothLandmarks = null;
-        }
-
-      } catch (error) {
-        console.error("Pose drawing error:", error);
-      }
-
-      const analysisTime = performance.now() - startTime;
-
-      if (now - lastPerformanceLog >= 2000) {
-        console.log(
-          "ThrowIt AI analysis:",
-          analysisTime.toFixed(1),
-          "ms"
-        );
-
-        lastPerformanceLog = now;
-      }
+      resizeCanvas();
     }
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -669,9 +635,13 @@ window.testPoseOnVideo = async function() {
   }
 
   function animate() {
-    if (video.paused || video.ended) {
+    if (video.ended) {
       animationId = null;
       return;
+    }
+
+    if (!video.paused) {
+      sendPoseFrame(video);
     }
 
     drawPose();
@@ -702,9 +672,13 @@ window.testPoseOnVideo = async function() {
     smoothLandmarks = null;
     lastDetectionTime = 0;
     drawPose();
+
+    if (!video.paused) {
+      sendPoseFrame(video, true);
+    }
   });
 
   window.addEventListener("resize", resizeCanvas);
 
-  console.log("ThrowIt optimized pose overlay ready!");
+  console.log("ThrowIt worker-based pose overlay ready!");
 })();
