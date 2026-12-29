@@ -84,6 +84,7 @@ self.onmessage = async function(event) {
         landmarks: result.landmarks?.[0] || null,
         analysisTime: performance.now() - start,
         timestamp: data.timestamp
+        videoTime: data.videoTime
       });
 
     } catch (error) {
