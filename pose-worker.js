@@ -2,13 +2,18 @@
 // THROWIT - POSE WORKER
 // =====================================
 
-import {
-  FilesetResolver,
-  PoseLandmarker
-} from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
+importScripts(
+  "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/vision_bundle.js"
+);
+
+const { FilesetResolver, PoseLandmarker } = Vision;
 
 let poseLandmarker = null;
 let initializing = false;
+
+// =====================================
+// INITIALIZE MEDIAPIPE
+// =====================================
 
 async function initialize() {
   if (poseLandmarker || initializing) return;
@@ -62,13 +67,8 @@ self.onmessage = async function(event) {
     return;
   }
 
-  if (data.type === "frame") {
+  if (data.type === "frame" && poseLandmarker) {
     const bitmap = data.bitmap;
-
-    if (!poseLandmarker) {
-      if (bitmap) bitmap.close();
-      return;
-    }
 
     try {
       const start = performance.now();
