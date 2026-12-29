@@ -8,14 +8,16 @@
   <title>ThrowIt</title>
 
   <style>
-    .practice-list {
+    .practice-list,
+    .match-list {
       display: flex;
       flex-direction: column;
       gap: 14px;
       margin-top: 25px;
     }
 
-    .practice-row {
+    .practice-row,
+    .match-option {
       width: 100%;
       padding: 20px;
       border: 2px solid #20d968;
@@ -26,6 +28,11 @@
       font-weight: 600;
       text-align: left;
       cursor: pointer;
+    }
+
+    .practice-row:active,
+    .match-option:active {
+      background: #173b25;
     }
   </style>
 </head>
@@ -58,7 +65,7 @@
 
       <button class="tile" onclick="showPage('exercises')">
         <small>04 / IMPROVE</small>
-        <h2>Exercises</h2>
+        <h2>Practice</h2>
         <p>Practise and build consistency.</p>
       </button>
     </main>
@@ -147,7 +154,7 @@
     <h2>Practice</h2>
 
     <div class="practice-list">
-      <button class="practice-row" type="button">Match</button>
+      <button class="practice-row" onclick="showPage('match')">Match</button>
       <button class="practice-row" type="button">Scoring</button>
       <button class="practice-row" type="button">Doubles</button>
       <button class="practice-row" type="button">Around the Clock - Singles</button>
@@ -155,6 +162,44 @@
       <button class="practice-row" type="button">Around the Clock - Trebles</button>
       <button class="practice-row" type="button">Random Checkouts</button>
     </div>
+  </section>
+
+  <section id="match" hidden>
+    <button class="back" onclick="showPage('exercises')">← Back</button>
+    <h2>Match</h2>
+    <p>Choose how you want to play.</p>
+
+    <div class="match-list">
+      <button class="match-option" onclick="showPage('match-friend')">
+        Play Against a Friend
+      </button>
+
+      <button class="match-option" onclick="showPage('match-online')">
+        Play Online
+      </button>
+
+      <button class="match-option" onclick="showPage('match-dartbot')">
+        Play Against Dartbot
+      </button>
+    </div>
+  </section>
+
+  <section id="match-friend" hidden>
+    <button class="back" onclick="showPage('match')">← Back</button>
+    <h2>Play Against a Friend</h2>
+    <p>Set up a match against a friend.</p>
+  </section>
+
+  <section id="match-online" hidden>
+    <button class="back" onclick="showPage('match')">← Back</button>
+    <h2>Play Online</h2>
+    <p>Online matches are coming soon.</p>
+  </section>
+
+  <section id="match-dartbot" hidden>
+    <button class="back" onclick="showPage('match')">← Back</button>
+    <h2>Play Against Dartbot</h2>
+    <p>Play against the ThrowIt Dartbot.</p>
   </section>
 </div>
 
