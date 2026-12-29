@@ -600,7 +600,6 @@ function getDisplayedLandmarks(now = performance.now()) {
 // PROCESS LANDMARKS - RESPONSIVE FILTER
 // =====================================
 
-
 function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
   if (!rawLandmarks || !Number.isFinite(sampleTime)) return;
 
@@ -701,59 +700,6 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
   previousSampleTime = sampleTime;
 }
 
-
-  const now = performance.now();
-  const currentlyDisplayed = getDisplayedLandmarks(now);
-
-  const filteredLandmarks = newLandmarks.map((target, index) => {
-    const previous = smoothLandmarks
-      ? smoothLandmarks[index]
-      : null;
-
-    if (!previous) return { ...target };
-
-    const dx = target.x - previous.x;
-    const dy = target.y - previous.y;
-    const movement = Math.sqrt(dx * dx + dy * dy);
-
-    let alpha;
-
-    if (movement > 0.035) {
-      alpha = 0.96;
-    } else if (movement > 0.015) {
-      alpha = 0.85;
-    } else if (movement > 0.006) {
-      alpha = 0.65;
-    } else {
-      alpha = 0.42;
-    }
-
-    return {
-      ...target,
-      x: previous.x + dx * alpha,
-      y: previous.y + dy * alpha,
-      z: previous.z + (target.z - previous.z) * alpha
-    };
-  });
-
-  landmarkTransitionFrom = currentlyDisplayed
-    ? currentlyDisplayed.map(point => ({ ...point }))
-    : filteredLandmarks.map(point => ({ ...point }));
-
-  landmarkTransitionTo = filteredLandmarks.map(point => ({
-    ...point
-  }));
-
-  landmarkTransitionStart = now;
-
-  landmarkTransitionDuration = interval > 0
-    ? Math.max(15, Math.min(35, interval * 1000 * 0.25))
-    : 20;
-
-  smoothLandmarks = filteredLandmarks;
-
-  previousRawLandmarks = rawLandmarks.map(point => ({ ...point }));
-  previousSampleTime = sampleTime;
 // =====================================
 // TEST AI ON VIDEO
 // =====================================
