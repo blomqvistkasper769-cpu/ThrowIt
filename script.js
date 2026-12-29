@@ -646,19 +646,7 @@ window.testPoseOnVideo = function() {
               (delay / interval) * 1.05
             );
 
-            if (
-              !window.throwItDebugTime ||
-              performance.now() - window.throwItDebugTime > 1000
-            ) {
-              console.log("THROWIT DEBUG:", {
-                delay: delay.toFixed(3),
-                interval: interval.toFixed(3),
-                prediction: prediction.toFixed(3)
-              });
-
-              window.throwItDebugTime = performance.now();
-            }
-
+          
             newLandmarks.forEach((point, index) => {
               const previous = previousRawLandmarks[index];
 
@@ -710,16 +698,6 @@ window.testPoseOnVideo = function() {
           result.landmarks[0].map(point => ({ ...point }));
 
         previousSampleTime = sampleTime;
-      }
-
-      if (now - lastPerformanceLog >= 2000) {
-        console.log(
-          "ThrowIt AI analysis:",
-          analysisTime.toFixed(1),
-          "ms"
-        );
-
-        lastPerformanceLog = now;
       }
 
     } catch (error) {
