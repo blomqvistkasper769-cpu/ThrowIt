@@ -666,7 +666,7 @@ window.testPoseOnVideo = function() {
 
             if (!previous) return { ...target };
 
-            const alpha = 0.9;
+            const alpha = 0.98;
 
             return {
               ...target,
