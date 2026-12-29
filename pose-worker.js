@@ -1,4 +1,3 @@
-
 // =====================================
 // THROWIT - POSE WORKER
 // =====================================
@@ -83,7 +82,7 @@ self.onmessage = async function(event) {
         type: "result",
         landmarks: result.landmarks?.[0] || null,
         analysisTime: performance.now() - start,
-        timestamp: data.timestamp
+        timestamp: data.timestamp,
         videoTime: data.videoTime
       });
 
