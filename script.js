@@ -872,8 +872,6 @@ async function createAnalysisBitmap() {
   return await createImageBitmap(analysisCanvas);
 }
 
-  }
-
   // =====================================
   // SEND FRAME TO WORKER
   // =====================================
