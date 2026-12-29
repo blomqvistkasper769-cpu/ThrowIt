@@ -420,7 +420,6 @@ let smoothLandmarks = null;
 let previousRawLandmarks = null;
 let previousSampleTime = null;
 let lastDetectionTime = 0;
-let lastPerformanceLog = 0;
 let poseReady = false;
 
 async function initializeThrowItAI() {
@@ -527,6 +526,10 @@ window.testPoseOnVideo = function() {
   let animationId = null;
   let detecting = false;
 
+  // FPS measurement
+  let fpsFrames = 0;
+  let fpsLastTime = performance.now();
+
   function resizeCanvas() {
     if (!video.videoWidth || !video.videoHeight) return;
 
@@ -606,7 +609,6 @@ window.testPoseOnVideo = function() {
 
     const now = performance.now();
 
-    // Analyze every 50 milliseconds
     if (now - lastDetectionTime < 50) return;
 
     detecting = true;
@@ -646,7 +648,6 @@ window.testPoseOnVideo = function() {
               (delay / interval) * 1.05
             );
 
-          
             newLandmarks.forEach((point, index) => {
               const previous = previousRawLandmarks[index];
 
@@ -659,9 +660,7 @@ window.testPoseOnVideo = function() {
           }
         }
 
-        // =====================================
         // ADAPTIVE LANDMARK SMOOTHING
-        // =====================================
 
         if (!smoothLandmarks) {
           smoothLandmarks = newLandmarks.map(point => ({ ...point }));
@@ -725,10 +724,33 @@ window.testPoseOnVideo = function() {
     drawArm(smoothLandmarks, 12, 14, 16);
   }
 
+  // =====================================
+  // ANIMATION + FPS COUNTER
+  // =====================================
+
   function animate() {
     if (video.ended) {
       animationId = null;
       return;
+    }
+
+    fpsFrames++;
+
+    const currentTime = performance.now();
+
+    if (currentTime - fpsLastTime >= 1000) {
+      const fps = Math.round(
+        fpsFrames * 1000 / (currentTime - fpsLastTime)
+      );
+
+      const fpsDisplay = document.getElementById("throwItFPS");
+
+      if (fpsDisplay) {
+        fpsDisplay.textContent = "FPS: " + fps;
+      }
+
+      fpsFrames = 0;
+      fpsLastTime = currentTime;
     }
 
     if (!video.paused) {
@@ -746,6 +768,9 @@ window.testPoseOnVideo = function() {
     if (animationId !== null) {
       cancelAnimationFrame(animationId);
     }
+
+    fpsFrames = 0;
+    fpsLastTime = performance.now();
 
     animationId = requestAnimationFrame(animate);
   });
