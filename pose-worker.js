@@ -1,5 +1,5 @@
 // =====================================
-// THROWIT - OPTIMIZED POSE WORKER
+// THROWIT - GPU / CPU POSE WORKER
 // =====================================
 
 const MEDIAPIPE_VERSION = "0.10.36-rc.20260613";
@@ -19,6 +19,7 @@ const MODEL_URL =
 
 let poseLandmarker = null;
 let initializing = false;
+let activeDelegate = "unknown";
 
 // =====================================
 // PERFORMANCE TRACKING
@@ -27,6 +28,24 @@ let initializing = false;
 let totalAnalyses = 0;
 let lastStatsTime = performance.now();
 let analysisTimes = [];
+
+// =====================================
+// CREATE AI MODEL
+// =====================================
+
+async function createPoseModel(vision, delegate) {
+  return await PoseLandmarker.createFromOptions(
+    vision,
+    {
+      baseOptions: {
+        modelAssetPath: MODEL_URL,
+        delegate: delegate
+      },
+      runningMode: "VIDEO",
+      numPoses: 1
+    }
+  );
+}
 
 // =====================================
 // LOAD MEDIAPIPE
@@ -54,21 +73,47 @@ async function initialize() {
       MEDIAPIPE_WASM
     );
 
-    poseLandmarker = await PoseLandmarker.createFromOptions(
-      vision,
-      {
-        baseOptions: {
-          modelAssetPath: MODEL_URL,
-          delegate: "CPU"
-        },
-        runningMode: "VIDEO",
-        numPoses: 1
-      }
+    // Try GPU first.
+    try {
+      console.log("ThrowIt: Trying GPU acceleration...");
+
+      poseLandmarker = await createPoseModel(
+        vision,
+        "GPU"
+      );
+
+      activeDelegate = "GPU";
+
+      console.log("ThrowIt: GPU acceleration ready!");
+
+    } catch (gpuError) {
+      console.warn(
+        "ThrowIt: GPU unavailable. Switching to CPU.",
+        gpuError
+      );
+
+      poseLandmarker = null;
+
+      // Automatically fall back to CPU.
+      poseLandmarker = await createPoseModel(
+        vision,
+        "CPU"
+      );
+
+      activeDelegate = "CPU";
+
+      console.log("ThrowIt: CPU fallback ready!");
+    }
+
+    self.postMessage({
+      type: "ready",
+      delegate: activeDelegate
+    });
+
+    console.log(
+      "ThrowIt AI Worker ready using:",
+      activeDelegate
     );
-
-    self.postMessage({ type: "ready" });
-
-    console.log("ThrowIt AI Worker ready!");
 
   } catch (error) {
     console.error("Worker initialization failed:", error);
@@ -105,7 +150,6 @@ function processFrame(data) {
 
     const analysisTime = performance.now() - start;
 
-    // Count completed AI analyses.
     totalAnalyses++;
 
     analysisTimes.push(analysisTime);
@@ -118,7 +162,6 @@ function processFrame(data) {
       analysisTimes.reduce((sum, value) => sum + value, 0) /
       analysisTimes.length;
 
-    // Send performance information approximately once per second.
     const now = performance.now();
 
     if (now - lastStatsTime >= 1000) {
@@ -131,14 +174,14 @@ function processFrame(data) {
       self.postMessage({
         type: "performance",
         analysesPerSecond,
-        averageAnalysisTime
+        averageAnalysisTime,
+        delegate: activeDelegate
       });
 
       totalAnalyses = 0;
       lastStatsTime = now;
     }
 
-    // Send the newest completed pose result.
     self.postMessage({
       type: "result",
       landmarks: result.landmarks?.[0] || null,
