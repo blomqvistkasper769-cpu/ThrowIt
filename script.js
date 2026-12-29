@@ -632,8 +632,8 @@ function updateLandmarks(rawLandmarks, sampleTime, analysisTime = 0) {
     );
 
     const prediction = Math.min(
-      0.85,
-      (delay / interval) * 0.85
+      0.95,
+      (delay / interval) * 0.95
     );
 
     newLandmarks.forEach((point, index) => {
