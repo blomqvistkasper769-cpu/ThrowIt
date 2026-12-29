@@ -417,6 +417,8 @@ window.saveThrowClip = function() {
 
 let throwItPoseLandmarker = null;
 let smoothLandmarks = null;
+let previousRawLandmarks = null;
+let previousSampleTime = null;
 let lastDetectionTime = 0;
 let lastPerformanceLog = 0;
 let poseReady = false;
@@ -502,7 +504,7 @@ window.testPoseOnVideo = function() {
 };
 
 // =====================================
-// OPTIMIZED LIVE AI SKELETON OVERLAY
+// THROWIT AI - RESPONSIVE POSE OVERLAY
 // =====================================
 
 (function setupPoseOverlay() {
@@ -531,7 +533,8 @@ window.testPoseOnVideo = function() {
     canvas.width = video.videoWidth;
     canvas.height = video.videoHeight;
 
-    const scale = Math.min(1, 640 / video.videoWidth);
+    // Smaller analysis image for faster processing.
+    const scale = Math.min(1, 480 / video.videoWidth);
 
     analysisCanvas.width = Math.round(video.videoWidth * scale);
     analysisCanvas.height = Math.round(video.videoHeight * scale);
@@ -604,13 +607,14 @@ window.testPoseOnVideo = function() {
 
     const now = performance.now();
 
-    if (now - lastDetectionTime < 120) return;
+    if (now - lastDetectionTime < 80) return;
 
     detecting = true;
     lastDetectionTime = now;
 
     try {
       const start = performance.now();
+      const sampleTime = video.currentTime;
 
       analysisCtx.drawImage(
         video,
@@ -628,7 +632,29 @@ window.testPoseOnVideo = function() {
       const analysisTime = performance.now() - start;
 
       if (result.landmarks && result.landmarks.length > 0) {
-        const newLandmarks = result.landmarks[0];
+        const newLandmarks = result.landmarks[0].map(point => ({
+          ...point
+        }));
+
+        if (previousRawLandmarks && previousSampleTime !== null) {
+          const interval = sampleTime - previousSampleTime;
+          const currentVideoTime = video.currentTime;
+          const delay = Math.max(0, currentVideoTime - sampleTime);
+
+          if (interval > 0.001) {
+            const prediction = Math.min(0.75, delay / interval);
+
+            newLandmarks.forEach((point, index) => {
+              const previous = previousRawLandmarks[index];
+
+              if (!previous) return;
+
+              point.x += (point.x - previous.x) * prediction;
+              point.y += (point.y - previous.y) * prediction;
+              point.z += (point.z - previous.z) * prediction;
+            });
+          }
+        }
 
         if (!smoothLandmarks) {
           smoothLandmarks = newLandmarks.map(point => ({ ...point }));
@@ -638,12 +664,7 @@ window.testPoseOnVideo = function() {
 
             if (!previous) return { ...target };
 
-            const movement = Math.hypot(
-              target.x - previous.x,
-              target.y - previous.y
-            );
-
-            const alpha = Math.min(1, 0.95 + movement * 2);
+            const alpha = 0.9;
 
             return {
               ...target,
@@ -653,6 +674,11 @@ window.testPoseOnVideo = function() {
             };
           });
         }
+
+        previousRawLandmarks =
+          result.landmarks[0].map(point => ({ ...point }));
+
+        previousSampleTime = sampleTime;
       }
 
       if (now - lastPerformanceLog >= 2000) {
@@ -726,6 +752,8 @@ window.testPoseOnVideo = function() {
 
   video.addEventListener("seeked", function() {
     smoothLandmarks = null;
+    previousRawLandmarks = null;
+    previousSampleTime = null;
     lastDetectionTime = 0;
 
     drawPose();
@@ -737,5 +765,5 @@ window.testPoseOnVideo = function() {
 
   window.addEventListener("resize", resizeCanvas);
 
-  console.log("ThrowIt optimized pose overlay ready!");
+  console.log("ThrowIt responsive pose overlay ready!");
 })();
