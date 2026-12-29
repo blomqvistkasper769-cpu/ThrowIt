@@ -1,5 +1,6 @@
+
 // =====================================
-// THROWIT - CPU OPTIMIZED POSE WORKER
+// THROWIT - OPTIMIZED CPU POSE WORKER
 // =====================================
 
 const MEDIAPIPE_VERSION = "0.10.36-rc.20260613";
@@ -17,19 +18,25 @@ const MEDIAPIPE_WASM =
 const MODEL_URL =
   "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task";
 
+const ACTIVE_DELEGATE = "CPU";
+
 let poseLandmarker = null;
 let PoseLandmarkerClass = null;
 let initializing = false;
-
-const ACTIVE_DELEGATE = "CPU";
 
 // =====================================
 // PERFORMANCE TRACKING
 // =====================================
 
 let totalAnalyses = 0;
-let lastStatsTime = performance.now();
-let analysisTimes = [];
+let lastStatsTime = 0;
+
+const ANALYSIS_HISTORY_SIZE = 30;
+const analysisTimes = new Float32Array(ANALYSIS_HISTORY_SIZE);
+
+let historyIndex = 0;
+let historyCount = 0;
+let historyTotal = 0;
 
 // =====================================
 // CREATE AI MODEL
@@ -85,6 +92,8 @@ async function initialize() {
 
     poseLandmarker = await createPoseModel(vision);
 
+    lastStatsTime = performance.now();
+
     self.postMessage({
       type: "ready",
       delegate: ACTIVE_DELEGATE
@@ -103,6 +112,49 @@ async function initialize() {
   } finally {
     initializing = false;
   }
+}
+
+// =====================================
+// UPDATE PERFORMANCE DATA
+// =====================================
+
+function updatePerformance(analysisTime) {
+  if (historyCount === ANALYSIS_HISTORY_SIZE) {
+    historyTotal -= analysisTimes[historyIndex];
+  } else {
+    historyCount++;
+  }
+
+  analysisTimes[historyIndex] = analysisTime;
+  historyTotal += analysisTime;
+
+  historyIndex =
+    (historyIndex + 1) % ANALYSIS_HISTORY_SIZE;
+
+  totalAnalyses++;
+
+  const now = performance.now();
+  const elapsed = now - lastStatsTime;
+
+  if (elapsed < 1000) return;
+
+  const analysesPerSecond =
+    totalAnalyses * 1000 / elapsed;
+
+  const averageAnalysisTime =
+    historyCount > 0
+      ? historyTotal / historyCount
+      : 0;
+
+  self.postMessage({
+    type: "performance",
+    analysesPerSecond,
+    averageAnalysisTime,
+    delegate: ACTIVE_DELEGATE
+  });
+
+  totalAnalyses = 0;
+  lastStatsTime = now;
 }
 
 // =====================================
@@ -127,37 +179,7 @@ function processFrame(data) {
 
     const analysisTime = performance.now() - start;
 
-    totalAnalyses++;
-
-    analysisTimes.push(analysisTime);
-
-    if (analysisTimes.length > 30) {
-      analysisTimes.shift();
-    }
-
-    const averageAnalysisTime =
-      analysisTimes.reduce((sum, value) => sum + value, 0) /
-      analysisTimes.length;
-
-    const now = performance.now();
-
-    if (now - lastStatsTime >= 1000) {
-      const elapsed = now - lastStatsTime;
-
-      const analysesPerSecond = Math.round(
-        totalAnalyses * 1000 / elapsed
-      );
-
-      self.postMessage({
-        type: "performance",
-        analysesPerSecond,
-        averageAnalysisTime,
-        delegate: ACTIVE_DELEGATE
-      });
-
-      totalAnalyses = 0;
-      lastStatsTime = now;
-    }
+    updatePerformance(analysisTime);
 
     self.postMessage({
       type: "result",
@@ -184,6 +206,8 @@ function processFrame(data) {
 
 self.onmessage = async function(event) {
   const data = event.data;
+
+  if (!data || !data.type) return;
 
   if (data.type === "init") {
     await initialize();
