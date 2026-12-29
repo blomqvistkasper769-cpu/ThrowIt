@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -8,6 +7,10 @@
   <title>ThrowIt</title>
 
   <style>
+    [hidden] {
+      display: none !important;
+    }
+
     .practice-list,
     .match-list {
       display: flex;
@@ -92,8 +95,262 @@
       font-weight: bold;
       cursor: pointer;
     }
+
+    /* MATCH GAME */
+
+    .match-scoreboard {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 20px 0;
+    }
+
+    .match-player-card {
+      background: #101c14;
+      border: 2px solid #285337;
+      border-radius: 15px;
+      padding: 14px 10px;
+      text-align: center;
+      min-width: 0;
+    }
+
+    .match-player-card.active {
+      border: 2px solid #20d968;
+      box-shadow: 0 0 12px rgba(32, 217, 104, 0.2);
+    }
+
+    .match-player-name {
+      font-size: 15px;
+      font-weight: bold;
+      overflow-wrap: anywhere;
+      color: white;
+    }
+
+    .match-turn-indicator {
+      color: #20d968;
+      font-size: 12px;
+      font-weight: bold;
+      min-height: 18px;
+      margin-top: 5px;
+    }
+
+    .match-remaining {
+      font-size: clamp(32px, 8vw, 48px);
+      font-weight: 800;
+      color: white;
+      margin: 10px 0;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .match-player-details {
+      font-size: 12px;
+      color: #b7c8bb;
+      line-height: 1.6;
+    }
+
+    .match-info {
+      background: #101c14;
+      border: 1px solid #285337;
+      border-radius: 12px;
+      padding: 12px;
+      text-align: center;
+      color: white;
+      margin-bottom: 18px;
+      font-size: 13px;
+    }
+
+    .match-entry-box {
+      background: #101c14;
+      border: 1.5px solid #20d968;
+      border-radius: 15px;
+      padding: 15px;
+      margin-top: 15px;
+    }
+
+    .match-entry-tabs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 15px;
+    }
+
+    .match-entry-tab {
+      padding: 12px 6px;
+      border: 1px solid #20d968;
+      border-radius: 9px;
+      background: #07100b;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .match-entry-tab.active {
+      background: #20d968;
+      color: #07100b;
+    }
+
+    .match-entry-panel h3 {
+      margin-top: 5px;
+    }
+
+    .match-total-input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 16px;
+      border-radius: 10px;
+      border: 1px solid #20d968;
+      background: #07100b;
+      color: white;
+      font-size: 25px;
+      text-align: center;
+      margin: 10px 0;
+    }
+
+    .match-action-button {
+      padding: 13px;
+      border: 1px solid #20d968;
+      border-radius: 10px;
+      background: #20d968;
+      color: #07100b;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .match-secondary-button {
+      padding: 11px;
+      border: 1px solid #20d968;
+      border-radius: 10px;
+      background: #07100b;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .match-multiplier-buttons {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      margin: 12px 0;
+    }
+
+    .match-multiplier-button {
+      padding: 12px 4px;
+      border: 1px solid #20d968;
+      border-radius: 9px;
+      background: #07100b;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .match-multiplier-button.active {
+      background: #20d968;
+      color: #07100b;
+    }
+
+    .match-number-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 7px;
+      margin-top: 10px;
+    }
+
+    .match-number-button {
+      padding: 13px 3px;
+      border: 1px solid #20d968;
+      border-radius: 9px;
+      background: #07100b;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .match-number-button:active,
+    .match-secondary-button:active {
+      background: #173b25;
+    }
+
+    .match-dart-slots {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+      margin: 12px 0;
+    }
+
+    .match-dart-slot {
+      background: #07100b;
+      border: 1px solid #285337;
+      border-radius: 9px;
+      padding: 10px 3px;
+      text-align: center;
+      color: white;
+      font-size: 13px;
+    }
+
+    .match-dart-slot strong {
+      display: block;
+      color: #20d968;
+      font-size: 19px;
+      margin-top: 5px;
+    }
+
+    .match-dart-slot.current {
+      border-color: #20d968;
+    }
+
+    .match-input-status {
+      color: #b7c8bb;
+      font-size: 13px;
+      min-height: 20px;
+      margin: 10px 0;
+    }
+
+    .match-control-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-top: 12px;
+    }
+
+    .match-message {
+      color: #20d968;
+      text-align: center;
+      font-weight: bold;
+      min-height: 22px;
+      margin-top: 12px;
+    }
+
+    .match-finish-box {
+      background: #101c14;
+      border: 2px solid #20d968;
+      border-radius: 15px;
+      padding: 18px;
+      text-align: center;
+      margin: 15px 0;
+    }
+
+    .match-finish-box h2 {
+      color: #20d968;
+    }
+
+    @media (max-width: 380px) {
+      .match-player-card {
+        padding: 10px 5px;
+      }
+
+      .match-remaining {
+        font-size: 32px;
+      }
+
+      .match-number-button {
+        padding: 11px 2px;
+      }
+    }
   </style>
 </head>
+
 <body>
 <div class="app">
   <header>
@@ -248,27 +505,14 @@
     <p>Set up your match.</p>
 
     <div class="match-settings">
-
       <div class="match-setting-box">
         <h3>Players</h3>
 
         <label for="player1Name">Player 1</label>
-        <input
-          type="text"
-          id="player1Name"
-          value="Player 1"
-          maxlength="20"
-          placeholder="Enter player 1 name"
-        >
+        <input type="text" id="player1Name" value="Player 1" maxlength="20">
 
         <label for="player2Name">Player 2</label>
-        <input
-          type="text"
-          id="player2Name"
-          value="Player 2"
-          maxlength="20"
-          placeholder="Enter player 2 name"
-        >
+        <input type="text" id="player2Name" value="Player 2" maxlength="20">
       </div>
 
       <div class="match-setting-box">
@@ -306,21 +550,184 @@
         </p>
       </div>
 
-      <button
-        class="start-match-button"
-        onclick="showPage('match-game')"
-      >
+      <div class="match-setting-box">
+        <h3>In / Out</h3>
+
+        <label for="gameIn">Game In</label>
+        <select id="gameIn">
+          <option value="single" selected>Single In</option>
+          <option value="double">Double In</option>
+        </select>
+
+        <label for="gameOut">Game Out</label>
+        <select id="gameOut">
+          <option value="single">Single Out</option>
+          <option value="double" selected>Double Out</option>
+        </select>
+      </div>
+
+      <button class="start-match-button" onclick="start501Match()">
         Start Match
       </button>
-
     </div>
   </section>
 
   <section id="match-game" hidden>
-    <button class="back" onclick="showPage('match-friend')">← Back</button>
-    <h2>Match</h2>
-    <p>Match setup is ready.</p>
-    <p>The 501 scoreboard and gameplay will be added next.</p>
+    <button class="back" onclick="showPage('match-friend')">← Match Settings</button>
+    <h2>501 Match</h2>
+
+    <div class="match-scoreboard">
+      <div id="matchPlayerCard0" class="match-player-card">
+        <div id="matchPlayerName0" class="match-player-name">Player 1</div>
+        <div id="matchTurn0" class="match-turn-indicator"></div>
+        <div id="matchRemaining0" class="match-remaining">501</div>
+        <div id="matchPlayerDetails0" class="match-player-details">
+          Legs: 0 · Sets: 0
+        </div>
+      </div>
+
+      <div id="matchPlayerCard1" class="match-player-card">
+        <div id="matchPlayerName1" class="match-player-name">Player 2</div>
+        <div id="matchTurn1" class="match-turn-indicator"></div>
+        <div id="matchRemaining1" class="match-remaining">501</div>
+        <div id="matchPlayerDetails1" class="match-player-details">
+          Legs: 0 · Sets: 0
+        </div>
+      </div>
+    </div>
+
+    <div id="matchInfo" class="match-info">
+      Player 1 starts · Leg 1 · Set 1
+    </div>
+
+    <div id="matchFinishBox" class="match-finish-box" hidden>
+      <h2 id="matchWinnerText">Winner!</h2>
+      <p id="matchFinishDetails"></p>
+      <button class="match-action-button" onclick="start501Match()">
+        New Match
+      </button>
+    </div>
+
+    <div id="matchEntryArea" class="match-entry-box">
+      <div class="match-entry-tabs">
+        <button id="totalScoreTab" class="match-entry-tab active"
+          onclick="setMatchEntryMode('total')">
+          Total Score
+        </button>
+
+        <button id="individualDartsTab" class="match-entry-tab"
+          onclick="setMatchEntryMode('darts')">
+          Individual Darts
+        </button>
+      </div>
+
+      <div id="totalScorePanel" class="match-entry-panel">
+        <h3>Enter Total Score</h3>
+        <p>Enter the total score for your three darts.</p>
+
+        <input
+          id="totalScoreInput"
+          class="match-total-input"
+          type="number"
+          min="0"
+          max="180"
+          inputmode="numeric"
+          placeholder="0 - 180"
+        >
+
+        <button class="match-action-button" style="width:100%"
+          onclick="submitTotalScore()">
+          Submit Score
+        </button>
+
+        <p class="match-input-status">
+          Use Individual Darts if you need to finish on a double.
+        </p>
+      </div>
+
+      <div id="individualDartsPanel" class="match-entry-panel" hidden>
+        <h3>Enter Individual Darts</h3>
+        <p>Select a multiplier and then a number.</p>
+
+        <div class="match-dart-slots">
+          <div id="matchDartSlot0" class="match-dart-slot current">
+            Dart 1<strong>—</strong>
+          </div>
+          <div id="matchDartSlot1" class="match-dart-slot">
+            Dart 2<strong>—</strong>
+          </div>
+          <div id="matchDartSlot2" class="match-dart-slot">
+            Dart 3<strong>—</strong>
+          </div>
+        </div>
+
+        <div class="match-multiplier-buttons">
+          <button id="multiplierSingle" class="match-multiplier-button active"
+            onclick="setMatchMultiplier(1)">
+            Single
+          </button>
+
+          <button id="multiplierDouble" class="match-multiplier-button"
+            onclick="setMatchMultiplier(2)">
+            Double
+          </button>
+
+          <button id="multiplierTriple" class="match-multiplier-button"
+            onclick="setMatchMultiplier(3)">
+            Triple
+          </button>
+        </div>
+
+        <div class="match-number-grid">
+          <button class="match-number-button" onclick="addMatchDart(1)">1</button>
+          <button class="match-number-button" onclick="addMatchDart(2)">2</button>
+          <button class="match-number-button" onclick="addMatchDart(3)">3</button>
+          <button class="match-number-button" onclick="addMatchDart(4)">4</button>
+          <button class="match-number-button" onclick="addMatchDart(5)">5</button>
+          <button class="match-number-button" onclick="addMatchDart(6)">6</button>
+          <button class="match-number-button" onclick="addMatchDart(7)">7</button>
+          <button class="match-number-button" onclick="addMatchDart(8)">8</button>
+          <button class="match-number-button" onclick="addMatchDart(9)">9</button>
+          <button class="match-number-button" onclick="addMatchDart(10)">10</button>
+          <button class="match-number-button" onclick="addMatchDart(11)">11</button>
+          <button class="match-number-button" onclick="addMatchDart(12)">12</button>
+          <button class="match-number-button" onclick="addMatchDart(13)">13</button>
+          <button class="match-number-button" onclick="addMatchDart(14)">14</button>
+          <button class="match-number-button" onclick="addMatchDart(15)">15</button>
+          <button class="match-number-button" onclick="addMatchDart(16)">16</button>
+          <button class="match-number-button" onclick="addMatchDart(17)">17</button>
+          <button class="match-number-button" onclick="addMatchDart(18)">18</button>
+          <button class="match-number-button" onclick="addMatchDart(19)">19</button>
+          <button class="match-number-button" onclick="addMatchDart(20)">20</button>
+          <button class="match-number-button" onclick="addMatchDart(25)">25</button>
+          <button class="match-number-button" onclick="addMatchDart(0)">MISS</button>
+        </div>
+
+        <div class="match-control-row">
+          <button class="match-secondary-button" onclick="undoMatchDart()">
+            Undo Dart
+          </button>
+          <button class="match-secondary-button" onclick="clearMatchDarts()">
+            Clear Darts
+          </button>
+        </div>
+
+        <p id="matchDartStatus" class="match-input-status">
+          Choose your first dart.
+        </p>
+      </div>
+
+      <p id="matchMessage" class="match-message"></p>
+
+      <div class="match-control-row">
+        <button class="match-secondary-button" onclick="undoMatchTurn()">
+          Undo Last Turn
+        </button>
+        <button class="match-secondary-button" onclick="confirmRestartMatch()">
+          Restart Match
+        </button>
+      </div>
+    </div>
   </section>
 
   <section id="match-online" hidden>
