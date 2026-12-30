@@ -103,7 +103,6 @@ function createDartbotSelection() {
     grid.appendChild(button);
   });
 }
-
 function chooseDartbot(index) {
   selectedDartbot = dartbots[index];
   if (!selectedDartbot) return;
