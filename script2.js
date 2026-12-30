@@ -106,7 +106,6 @@ function createThrowItDartboard(mountId) {
     const ringColor = isDark ? "#c52d32" : "#16834b";
 
     board += `
-      <!-- Single scoring areas -->
       <path
         d="${segmentPath(15, 110, start, end)}"
         fill="${singleColor}"
@@ -114,7 +113,6 @@ function createThrowItDartboard(mountId) {
         stroke-width="0.8"
       />
 
-      <!-- Triple ring: closer to the centre -->
       <path
         d="${segmentPath(68, 75, start, end)}"
         fill="${ringColor}"
@@ -122,7 +120,6 @@ function createThrowItDartboard(mountId) {
         stroke-width="1"
       />
 
-      <!-- Double ring -->
       <path
         d="${segmentPath(110, 122, start, end)}"
         fill="${ringColor}"
@@ -147,19 +144,16 @@ function createThrowItDartboard(mountId) {
   });
 
   board += `
-      <!-- Outer bull -->
       <circle cx="150" cy="150" r="15"
         fill="#16834b"
         stroke="#ddd"
         stroke-width="1.5"/>
 
-      <!-- Bullseye -->
       <circle cx="150" cy="150" r="6"
         fill="#c52d32"
         stroke="#eee"
         stroke-width="1.5"/>
 
-      <!-- Scoring ring wires -->
       <circle cx="150" cy="150" r="68"
         fill="none" stroke="#bbb" stroke-width="1.2"/>
 
@@ -172,7 +166,6 @@ function createThrowItDartboard(mountId) {
       <circle cx="150" cy="150" r="122"
         fill="none" stroke="#bbb" stroke-width="1.2"/>
 
-      <!-- Radial wires -->
       <g stroke="#aaa" stroke-width="1.1">
   `;
 
@@ -192,7 +185,6 @@ function createThrowItDartboard(mountId) {
   board += `
       </g>
 
-      <!-- Dart markers -->
       <g id="dartbotArrow"></g>
 
     </svg>
@@ -526,6 +518,10 @@ function playDartbotTurn() {
   dartbotRunning = true;
   dartbotThrowNumber = 0;
 
+  // Clear the previous turn's darts.
+  const arrow = document.getElementById("dartbotArrow");
+  if (arrow) arrow.innerHTML = "";
+
   console.log("🎯 DARTBOT: Starting turn!");
   console.log("Bot:", dartbotSettings.bot);
   console.log("Level:", dartbotLevels[dartbotSettings.bot]);
@@ -671,20 +667,23 @@ function showDartOnBoard(dart) {
   const sideX = -dy;
   const sideY = dx;
 
-  // Point where the dart hits the board
   const tipX = 150 + dx * distance;
   const tipY = 150 + dy * distance;
 
-  // Rear of the dart
   const backX = tipX + dx * 48;
   const backY = tipY + dy * 48;
 
-  // Flight position
   const flightX = tipX + dx * 47;
   const flightY = tipY + dy * 47;
 
-  arrow.innerHTML = `
-    <!-- Dart shadow -->
+  // Create a separate group for this dart.
+  // This keeps earlier darts on the board.
+  const dartGroup = document.createElementNS(
+    "http://www.w3.org/2000/svg",
+    "g"
+  );
+
+  dartGroup.innerHTML = `
     <line
       x1="${tipX}" y1="${tipY}"
       x2="${backX}" y2="${backY}"
@@ -694,7 +693,6 @@ function showDartOnBoard(dart) {
       stroke-linecap="round"
     />
 
-    <!-- Steel point -->
     <line
       x1="${tipX}" y1="${tipY}"
       x2="${tipX + dx * 15}" y2="${tipY + dy * 15}"
@@ -703,7 +701,6 @@ function showDartOnBoard(dart) {
       stroke-linecap="round"
     />
 
-    <!-- Barrel -->
     <line
       x1="${tipX + dx * 13}" y1="${tipY + dy * 13}"
       x2="${tipX + dx * 31}" y2="${tipY + dy * 31}"
@@ -712,7 +709,6 @@ function showDartOnBoard(dart) {
       stroke-linecap="round"
     />
 
-    <!-- Barrel shine -->
     <line
       x1="${tipX + dx * 14 + sideX * 1.5}"
       y1="${tipY + dy * 14 + sideY * 1.5}"
@@ -723,7 +719,6 @@ function showDartOnBoard(dart) {
       opacity=".8"
     />
 
-    <!-- Barrel grip -->
     <g stroke="#68747a" stroke-width="1.3">
       <line
         x1="${tipX + dx * 17 + sideX * 3}"
@@ -745,7 +740,6 @@ function showDartOnBoard(dart) {
       />
     </g>
 
-    <!-- Shaft -->
     <line
       x1="${tipX + dx * 31}" y1="${tipY + dy * 31}"
       x2="${flightX}" y2="${flightY}"
@@ -754,7 +748,6 @@ function showDartOnBoard(dart) {
       stroke-linecap="round"
     />
 
-    <!-- Flight fins -->
     <path
       d="
         M ${flightX} ${flightY}
@@ -783,7 +776,6 @@ function showDartOnBoard(dart) {
       stroke-width=".8"
     />
 
-    <!-- Rear flight detail -->
     <line
       x1="${flightX - sideX * 7}"
       y1="${flightY - sideY * 7}"
@@ -794,7 +786,6 @@ function showDartOnBoard(dart) {
       opacity=".8"
     />
 
-    <!-- Small shaft collar -->
     <circle
       cx="${tipX + dx * 31}"
       cy="${tipY + dy * 31}"
@@ -805,8 +796,72 @@ function showDartOnBoard(dart) {
     />
   `;
 
+  // Append instead of replacing the previous dart.
+  arrow.appendChild(dartGroup);
+
   console.log("🎯 Dart displayed:", dart.label);
 }
+
+/* =========================================
+   ENTER TO SUBMIT SCORE
+   ========================================= */
+
+document.addEventListener("keydown", function(event) {
+  if (event.key !== "Enter") return;
+
+  const entryArea = document.getElementById("matchEntryArea");
+
+  if (!entryArea || entryArea.hidden) return;
+
+  const target = event.target;
+
+  // Do not interfere with textareas or buttons.
+  if (
+    target.tagName === "TEXTAREA" ||
+    target.tagName === "BUTTON"
+  ) {
+    return;
+  }
+
+  // Only handle Enter when the user is entering a score.
+  if (!entryArea.contains(target)) return;
+
+  event.preventDefault();
+
+  // If the score input belongs to a form, submit that form.
+  const form = target.closest("form");
+
+  if (form) {
+    if (typeof form.requestSubmit === "function") {
+      form.requestSubmit();
+    } else {
+      form.dispatchEvent(new Event("submit", {
+        bubbles: true,
+        cancelable: true
+      }));
+    }
+
+    return;
+  }
+
+  // Otherwise find the existing score-submit button.
+  const buttons = Array.from(entryArea.querySelectorAll("button"));
+
+  const submitButton = buttons.find(button => {
+    const label = (
+      button.innerText ||
+      button.textContent ||
+      button.getAttribute("aria-label") ||
+      ""
+    ).toLowerCase();
+
+    return /submit|enter|score|throw|confirm|add dart/.test(label);
+  });
+
+  if (submitButton && !submitButton.disabled) {
+    submitButton.click();
+  }
+});
 
 /* =========================================
    WATCH FOR DARTBOT TURNS
