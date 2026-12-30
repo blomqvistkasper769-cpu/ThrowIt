@@ -84,6 +84,47 @@
     .bot-dart.hit{opacity:1;transform:translateY(0) rotate(-12deg)}
     .bot-throw-message{color:#8cff65;font-weight:bold;min-height:22px}
     @media(max-width:380px){.match-player-card{padding:10px 5px}.match-remaining{font-size:32px}.match-number-button{padding:11px 2px}.dartbot-grid{gap:6px}.dartbot-tile{min-height:65px;padding:6px}.bot-avatar{width:36px;height:36px;flex-basis:36px;font-size:22px}.bot-name{font-size:12px}}
+
+    .practice-row{color:#fff;border:2px solid #20d968;background:#101c14}
+    .practice-row:hover{border-color:#8cff65;background:#14251a}
+    .practice-page{padding-bottom:30px}
+    .practice-topbar{display:flex;align-items:center;gap:12px;margin:12px 0 18px}
+    .practice-back{padding:10px 13px;border:1px solid #20d968;border-radius:9px;background:#07100b;color:#fff;font-weight:bold}
+    .practice-red-button{width:100%;padding:17px 14px;margin:8px 0 18px;border:2px solid #ff4545;border-radius:12px;background:#e32929;color:#fff;font-size:18px;font-weight:900;letter-spacing:1px;cursor:pointer}
+    .practice-red-button:active{background:#b91c1c}
+    .practice-panel{padding:15px;margin:12px 0;border:1px solid #285337;border-radius:14px;background:#101c14;color:#fff}
+    .practice-panel h3{margin:0 0 12px;color:#8cff65}
+    .practice-row-select{display:grid;grid-template-columns:1fr auto;align-items:center;padding:11px 12px;margin:7px 0;border:1px solid #285337;border-radius:9px;background:#07100b;color:#fff}
+    .practice-row-select input{width:22px;height:22px;accent-color:#20d968}
+    .practice-controls{display:flex;gap:9px}
+    .practice-controls button,.practice-choice{flex:1;padding:13px 8px;border:1px solid #20d968;border-radius:10px;background:#07100b;color:#fff;font-weight:bold}
+    .practice-controls button.active,.practice-choice.active{background:#20d968;color:#07100b}
+    .practice-big-number{font-size:clamp(42px,12vw,70px);font-weight:900;text-align:center;color:#8cff65;line-height:1.1;margin:15px 0}
+    .practice-subtitle{text-align:center;color:#c1d0c5}
+    .practice-progress{font-size:23px;text-align:center;font-weight:bold;color:#fff;margin:12px 0}
+    .practice-hit-miss{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+    .practice-hit-miss button{padding:20px;border-radius:12px;font-size:20px;font-weight:900;border:2px solid #20d968;background:#20d968;color:#07100b}
+    .practice-hit-miss button:last-child{background:#07100b;color:#fff}
+    .practice-leaderboard{position:fixed;right:10px;bottom:12px;z-index:40;width:min(205px,46vw);padding:10px;border:1px solid #20d968;border-radius:12px;background:rgba(7,16,11,.96);box-shadow:0 5px 20px #0009;color:#fff;font-size:12px}
+    .practice-leaderboard h4{margin:0 0 7px;color:#8cff65;font-size:13px}
+    .practice-leaderboard ol{padding-left:20px;margin:0}
+    .practice-leaderboard li{padding:2px 0;overflow-wrap:anywhere}
+    .practice-leaderboard .empty{color:#aab8ad}
+    .practice-stat-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+    .practice-stat{padding:13px 8px;border:1px solid #285337;border-radius:10px;background:#07100b;text-align:center}
+    .practice-stat strong{display:block;color:#8cff65;font-size:24px}
+    .practice-stat span{font-size:12px;color:#b7c8bb}
+    .practice-number-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}
+    .practice-number-grid button{padding:12px 3px;border:1px solid #20d968;border-radius:8px;background:#07100b;color:#fff;font-weight:bold}
+    .practice-number-grid button.active{background:#20d968;color:#07100b}
+    .practice-input{width:100%;box-sizing:border-box;padding:14px;border:1px solid #20d968;border-radius:9px;background:#07100b;color:#fff;font-size:20px;text-align:center;margin:8px 0}
+    .practice-board{width:min(270px,75vw);height:auto;display:block;margin:10px auto}
+    .practice-target-label{text-align:center;font-size:20px;font-weight:bold;color:#fff}
+    .practice-muted{color:#b7c8bb;font-size:13px}
+    .practice-results-row{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #263a2d;color:#fff}
+    .practice-results-row strong{color:#8cff65}
+    @media(max-width:420px){.practice-leaderboard{width:155px;right:6px;bottom:7px;padding:8px;font-size:11px}.practice-leaderboard h4{font-size:12px}.practice-hit-miss button{padding:17px 8px}}
+
   </style>
 </head>
 <body>
@@ -115,7 +156,7 @@
 
   <section id="professional" hidden><button class="back" onclick="showPage('home')">← Back</button><h2>Professional throws</h2><p>Professional player profiles are coming soon.</p></section>
   <section id="saves" hidden><button class="back" onclick="showPage('home')">← Back</button><h2>Saves</h2><p>Your saved analyses will appear here.</p></section>
-  <section id="exercises" hidden><button class="back" onclick="showPage('home')">← Back</button><h2>Practice</h2><div class="practice-list"><button class="practice-row" onclick="showPage('match')">Match</button><button class="practice-row" type="button">Scoring</button><button class="practice-row" type="button">Doubles</button><button class="practice-row" type="button">Around the Clock - Singles</button><button class="practice-row" type="button">Around the Clock - Doubles</button><button class="practice-row" type="button">Around the Clock - Trebles</button><button class="practice-row" type="button">Random Checkouts</button></div></section>
+  <section id="exercises" hidden><button class="back" onclick="showPage('home')">← Back</button><h2>Practice</h2><div class="practice-list"><button class="practice-row" onclick="showPage('match')">Match</button><button class="practice-row" onclick="openPractice('scoring')">Scoring</button><button class="practice-row" onclick="openPractice('doubles')">Doubles</button><button class="practice-row" onclick="openPractice('clock-single')">Around the Clock - Singles</button><button class="practice-row" onclick="openPractice('clock-double')">Around the Clock - Doubles</button><button class="practice-row" onclick="openPractice('clock-triple')">Around the Clock - Trebles</button><button class="practice-row" onclick="openPractice('checkouts')">Random Checkouts</button><button class="practice-row" onclick="openPractice('bullseye')">Bullseye</button></div></section>
 
   <section id="match" hidden>
     <button class="back" onclick="showPage('exercises')">← Back</button><h2>Match</h2><p>Choose how you want to play.</p>
@@ -194,6 +235,7 @@
     <h3 id="statisticsPlayer1" class="statistics-player">Player 2</h3><div id="statisticsGrid1" class="statistics-grid"></div>
     <button class="start-match-button" style="margin-top:25px" onclick="showPage('match')">Play Another Match</button>
   </section>
+<div id="practiceDynamicPages"></div>
 </div>
 
 <script type="module">
