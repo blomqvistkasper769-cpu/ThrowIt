@@ -333,6 +333,9 @@ function playDartbotTurn() {
   if (!entryArea || entryArea.hidden) return;
 
   dartbotRunning = true;
+   console.log("🎯 DARTBOT: Starting turn!");
+console.log("Bot:", dartbotSettings.bot);
+console.log("Level:", dartbotLevels[dartbotSettings.bot]);
   dartbotThrowNumber = 0;
 
   document.getElementById("dartbotStatus").textContent =
@@ -375,7 +378,13 @@ function playDartbotTurn() {
     }
 
     const dart = darts[dartbotThrowNumber];
-
+console.log(
+  "🎯 DARTBOT THROW",
+  dartbotThrowNumber + 1,
+  dart.label,
+  "Score:",
+  dart.score
+);
     if (typeof window.setMatchMultiplier === "function") {
       window.setMatchMultiplier(dart.multiplier);
     }
