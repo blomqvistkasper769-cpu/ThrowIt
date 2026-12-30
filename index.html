@@ -759,9 +759,30 @@ window.ThrowItPoseReady = Promise.resolve(true);
 console.log("MediaPipe loaded:", typeof FilesetResolver);
 
 const appScript = document.createElement("script");
+
 appScript.src = "./script.js";
-appScript.onload = () => console.log("ThrowIt app script loaded.");
-appScript.onerror = () => console.error("Could not load script.js.");
+
+appScript.onload = () => {
+  console.log("ThrowIt app script loaded.");
+
+  const secondScript = document.createElement("script");
+  secondScript.src = "./script2.js";
+
+  secondScript.onload = () => {
+    console.log("ThrowIt script 2 loaded.");
+  };
+
+  secondScript.onerror = () => {
+    console.error("Could not load script2.js.");
+  };
+
+  document.body.appendChild(secondScript);
+};
+
+appScript.onerror = () => {
+  console.error("Could not load script.js.");
+};
+
 document.body.appendChild(appScript);
 </script>
 </body>
