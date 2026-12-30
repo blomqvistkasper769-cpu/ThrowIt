@@ -1,4 +1,4 @@
-
+```javascript
 // =====================================
 // THROWIT - MAIN JAVASCRIPT
 // =====================================
@@ -33,20 +33,16 @@ let throwItAverageAI = 0;
 // =====================================
 
 const dartbots = [
-  { name: "James", average: 35, face: "🙂" },
-  { name: "Oliver", average: 40, face: "😎" },
-  { name: "Charlie", average: 45, face: "🤠" },
-  { name: "Harry", average: 50, face: "😄" },
-  { name: "Jack", average: 55, face: "🥸" },
+  { name: "James", average: 10, face: "🙂" },
+  { name: "Oliver", average: 20, face: "😎" },
+  { name: "Charlie", average: 30, face: "🤠" },
+  { name: "Harry", average: 40, face: "😄" },
+  { name: "Jack", average: 50, face: "🥸" },
   { name: "George", average: 60, face: "😏" },
-  { name: "Thomas", average: 65, face: "🤓" },
-  { name: "William", average: 70, face: "😃" },
-  { name: "Henry", average: 75, face: "🧐" },
-  { name: "Lucas", average: 80, face: "😎" },
-  { name: "Alexander", average: 85, face: "🤩" },
-  { name: "Daniel", average: 90, face: "😈" },
-  { name: "Benjamin", average: 95, face: "👨" },
-  { name: "Max", average: 100, face: "🧔" }
+  { name: "Thomas", average: 70, face: "🤓" },
+  { name: "William", average: 80, face: "😃" },
+  { name: "Henry", average: 90, face: "🧐" },
+  { name: "Lucas", average: 100, face: "😎" }
 ];
 
 let selectedDartbot = null;
@@ -63,13 +59,20 @@ window.showPage = function(page) {
   const pages = [
     "home", "record", "professional", "saves", "exercises",
     "match", "match-friend", "match-dartbot",
-    "match-bullup", "match-game", "match-statistics"
+    "match-bullup", "match-game", "match-statistics",
+    "practice-scoring", "practice-doubles", "practice-clock-single",
+    "practice-clock-double", "practice-clock-triple", "practice-checkouts",
+    "practice-bullseye"
   ];
 
   pages.forEach(id => {
     const section = document.getElementById(id);
     if (section) section.hidden = id !== page;
   });
+
+  if (!String(page).startsWith("practice-")) {
+    document.querySelectorAll(".practice-leaderboard").forEach(node => node.remove());
+  }
 
   console.log("ThrowIt page opened:", page);
 };
@@ -448,8 +451,9 @@ window.start501Match = function(type = "friend") {
     turnStartScore: 501,
     history: [],
     finished: false
-  };
+  };Jag delar upp det i **5 block totalt** i stället för 3. Originalfilen är större än jag först räknade med, och då minskar risken att något kapas. Fortfarande bara en enda `script.js`-fil.
 
+```javascript
   currentDarts = [];
   selectedMultiplier = 1;
   botTurnRunning = false;
@@ -764,7 +768,7 @@ function updateMultiplierButtons() {
   document.getElementById("multiplierSingle")?.classList.toggle("active", selectedMultiplier === 1);
   document.getElementById("multiplierDouble")?.classList.toggle("active", selectedMultiplier === 2);
   document.getElementById("multiplierTriple")?.classList.toggle("active", selectedMultiplier === 3);
-}
+};
 
 // =====================================
 // INDIVIDUAL DARTS
@@ -894,7 +898,6 @@ window.finishMatchTurn = function() {
 
 function submitIndividualTurn() {
   if (!matchState || currentDarts.length === 0) return;
-
   const player = matchState.players[matchState.currentPlayer];
   let score = 0;
   let hasStarted = player.hasStarted;
@@ -1044,8 +1047,7 @@ function generateBotTurn(bot, player) {
 
     if (!hasStarted && matchState.gameIn === "double") {
       // The bot must hit a double to enter the game.
-      if (dart.isDouble) {
-        hasStarted = true;
+      if (dart.isDouble) {        hasStarted = true;
       } else {
         dart = { number: 0, multiplier: 1, score: 0, isDouble: false };
       }
@@ -1644,9 +1646,7 @@ window.detectThrows = async function() {
     throwClips = {};
 
     selected.forEach((moment, index) => {
-      const number = index + 1;
-
-      throwClips[number] = {
+      const number = index + 1;      throwClips[number] = {
         start: Math.max(0, moment.time - 1),
         end: Math.min(duration, moment.time + 1)
       };
@@ -2243,7 +2243,7 @@ window.testPoseOnVideo = async function() {
 
     drawPose();
     if (!video.paused) analyzeFrame();
-  });
+  });  });
 
   window.addEventListener("resize", resizeCanvas);
   console.log("ThrowIt responsive pose overlay ready!");
@@ -2255,3 +2255,476 @@ window.testPoseOnVideo = async function() {
 
 createDartbotSelection();
 initializeThrowItWorker();
+
+
+// =====================================
+// PRACTICE MODES
+// =====================================
+
+const practiceModes = {
+  scoring: { title: "Scoring", page: "practice-scoring" },
+  doubles: { title: "Doubles", page: "practice-doubles" },
+  "clock-single": { title: "Around the Clock - Singles", page: "practice-clock-single" },
+  "clock-double": { title: "Around the Clock - Doubles", page: "practice-clock-double" },
+  "clock-triple": { title: "Around the Clock - Trebles", page: "practice-clock-triple" },
+  checkouts: { title: "Random Checkouts", page: "practice-checkouts" },
+  bullseye: { title: "Bullseye", page: "practice-bullseye" }
+};
+
+let activePracticeMode = null;
+let practiceState = null;
+let practiceEntryMode = "total";
+let practiceMultiplier = 1;
+let practiceDarts = [];
+
+function practiceLoad(key, fallback = []) {
+  try {
+    const value = JSON.parse(localStorage.getItem("throwIt_" + key));
+    return Array.isArray(value) ? value : fallback;
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function practiceSave(key, value) {
+  try {
+    localStorage.setItem("throwIt_" + key, JSON.stringify(value));
+  } catch (error) {
+    console.warn("Could not save practice data:", error);
+  }
+}
+
+function practiceEscape(value) {
+  return String(value).replace(/[&<>"']/g, char => ({
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+  }[char]));
+}
+
+function practiceCreatePages() {
+  const host = document.getElementById("practiceDynamicPages");
+  if (!host || host.dataset.ready === "yes") return;
+  host.dataset.ready = "yes";
+
+  Object.entries(practiceModes).forEach(([key, mode]) => {
+    const section = document.createElement("section");
+    section.id = mode.page;
+    section.className = "practice-page";
+    section.hidden = true;
+    section.innerHTML = `
+      <div class="practice-topbar">
+        <button class="practice-back" onclick="leavePractice()">← Back</button>
+        <h2 style="margin:0">${mode.title}</h2>
+      </div>
+      <div id="${mode.page}-content"></div>
+    `;
+    host.appendChild(section);
+  });
+
+  document.getElementById("practice-scoring-content").innerHTML = `
+    <div class="practice-panel"><h3>Choose a scoring challenge</h3>
+      <button class="practice-row" onclick="startScoringMode('20s')">20s</button>
+      <button class="practice-row" onclick="startScoringMode('19s')">19s</button>
+      <button class="practice-row" onclick="startScoringMode('99darts')">99 Darts</button>
+    </div>`;
+}
+
+window.openPractice = function(mode) {
+  practiceCreatePages();
+  document.querySelectorAll(".practice-leaderboard").forEach(node => node.remove());
+  activePracticeMode = mode;
+  const page = practiceModes[mode]?.page;
+  if (!page) return;
+  if (mode === "doubles") renderDoublesSetup();
+  if (mode.startsWith("clock-")) renderClockSetup(mode);
+  if (mode === "checkouts") renderCheckoutSetup();
+  if (mode === "bullseye") renderBullseyeSetup();
+  if (mode === "scoring") renderScoringHome();
+  window.showPage(page);
+};
+
+window.leavePractice = function() {
+  practiceState = null;
+  document.querySelectorAll(".practice-leaderboard").forEach(node => node.remove());
+  window.showPage("exercises");
+};
+
+function practiceContent() {
+  return document.getElementById(practiceModes[activePracticeMode].page + "-content");
+}
+
+function practiceLeaderboard(key, title, scoreLabel, descending = true) {
+  const records = practiceLoad("leaderboard_" + key, []);
+  records.sort((a, b) => descending ? b.score - a.score : a.score - b.score);
+  const rows = records.slice(0, 5);
+  const old = document.querySelector(".practice-leaderboard");
+  if (old) old.remove();
+  const panel = document.createElement("aside");
+  panel.className = "practice-leaderboard";
+  panel.innerHTML = `<h4>${title} · TOP 5</h4>${
+    rows.length ? `<ol>${rows.map(row =>
+      `<li>${practiceEscape(row.name)} — <strong>${practiceEscape(row.score)}${scoreLabel}</strong>${row.average ? `<small style="display:block;color:#aab8ad">Avg ${practiceEscape(row.average)}</small>` : ""}</li>`
+    ).join("")}</ol>` : `<div class="empty">No records yet</div>`
+  }`;
+  document.body.appendChild(panel);
+}
+
+function practiceSubmitRecord(key, score, label, extra = {}, descending = true, scoreLabel = "") {
+  const records = practiceLoad("leaderboard_" + key, []);
+  const sortRecords = items => items.sort((a, b) => descending ? b.score - a.score : a.score - b.score);
+  const sorted = sortRecords([...records, { name: "", score, ...extra }]).slice(0, 5);
+  if (!sorted.some(item => item.name === "" && item.score === score)) return;
+  let name = prompt("New personal best! What name should appear on the leaderboard?");
+  if (!name || !name.trim()) name = "Player";
+  const updated = sortRecords([...records, { name: name.trim().slice(0, 18), score, ...extra }]).slice(0, 5);
+  practiceSave("leaderboard_" + key, updated);
+  practiceLeaderboard(key, label, scoreLabel, descending);
+}
+
+function practiceStatsCard(value, label) {
+  return `<div class="practice-stat"><strong>${value}</strong><span>${label}</span></div>`;
+}
+
+// ----- Doubles: 20 targets, five visits / fifteen darts each.
+function renderDoublesSetup() {
+  const content = practiceContent();
+  if (!content) return;
+  content.innerHTML = `
+    <button class="practice-red-button" onclick="startDoublesPractice()">PRACTISE</button>
+    <div class="practice-panel"><h3>Select doubles</h3>
+      <label class="practice-row-select"><span><strong>Select all doubles</strong></span><input type="checkbox" id="doubleSelectAll" checked onchange="toggleAllDoubles(this.checked)"></label>
+      <div id="doubleSelectionList">${Array.from({length:20}, (_, i) =>
+        `<label class="practice-row-select"><span>Double ${i + 1}</span><input type="checkbox" class="double-target-check" value="${i + 1}" checked></label>`
+      ).join("")}</div>
+    </div>`;
+}
+window.toggleAllDoubles = function(checked) {
+  document.querySelectorAll(".double-target-check").forEach(input => input.checked = checked);
+};
+window.startDoublesPractice = function() {
+  const selected = [...document.querySelectorAll(".double-target-check:checked")].map(input => Number(input.value));
+  if (!selected.length) { alert("Select at least one double."); return; }
+  practiceState = { type: "doubles", targets: selected, targetIndex: 0, dartIndex: 0,
+    attempts: Object.fromEntries(selected.map(n => [n, 0])),
+    hits: Object.fromEntries(selected.map(n => [n, 0])) };
+  renderDoublesTurn();
+};
+function renderDoublesTurn() {
+  const state = practiceState, target = state.targets[state.targetIndex];
+  practiceContent().innerHTML = `
+    <div class="practice-panel"><div class="practice-progress">Double ${state.targetIndex + 1}/${state.targets.length}</div>
+      <div class="practice-big-number">D${target}</div>
+      <p class="practice-subtitle">Visit ${Math.floor(state.dartIndex / 3) + 1}/5 · Dart ${state.dartIndex % 3 + 1}/3</p>
+      <p class="practice-subtitle">15 darts per double</p>
+      <div class="practice-hit-miss"><button onclick="recordDoubleDart(true)">HIT</button><button onclick="recordDoubleDart(false)">MISS</button></div>
+      <p class="practice-subtitle">Hits: ${state.hits[target]} · Attempts: ${state.attempts[target]}</p>
+    </div>`;
+}
+window.recordDoubleDart = function(hit) {
+  const s = practiceState; if (!s || s.type !== "doubles") return;
+  const n = s.targets[s.targetIndex]; s.attempts[n]++;
+  if (hit) s.hits[n]++;
+  s.dartIndex++;
+  if (s.dartIndex >= 15) {
+    s.targetIndex++; s.dartIndex = 0;
+    if (s.targetIndex >= s.targets.length) return finishDoublesPractice();
+  }
+  renderDoublesTurn();
+};
+function finishDoublesPractice() {
+  const s = practiceState;
+  const totalAttempts = Object.values(s.attempts).reduce((a,b)=>a+b,0);
+  const totalHits = Object.values(s.hits).reduce((a,b)=>a+b,0);
+  practiceContent().innerHTML = `<div class="practice-panel"><h3>Doubles complete!</h3>
+    <div class="practice-stat-grid">${practiceStatsCard(totalHits + "/" + totalAttempts,"Total hits")}${practiceStatsCard(totalAttempts ? (totalHits/totalAttempts*100).toFixed(1)+"%" : "0%","Accuracy")}</div>
+    <h3 style="margin-top:20px">Each double</h3>${s.targets.map(n =>
+      `<div class="practice-results-row"><span>Double ${n}</span><strong>${s.hits[n]}/${s.attempts[n]} · ${s.attempts[n] ? (s.hits[n]/s.attempts[n]*100).toFixed(1) : 0}%</strong></div>`
+    ).join("")}<button class="practice-red-button" onclick="renderDoublesSetup()">PRACTISE AGAIN</button></div>`;
+  practiceState = null;
+};
+
+// ----- Around the Clock: hit/miss on 1-20, one number advances on a hit.
+function renderClockSetup(mode) {
+  const key = mode.replace("clock-", "");
+  const label = key === "single" ? "Singles" : key === "double" ? "Doubles" : "Trebles";
+  const boardKey = "clock_" + key;
+  practiceLeaderboard(boardKey, label, " attempts", false);
+  practiceContent().innerHTML = `<button class="practice-red-button" onclick="startClockPractice('${key}')">PRACTISE</button>
+    <div class="practice-panel"><h3>${label} challenge</h3><p>Hit every number from 1 to 20 in order. A miss keeps you on the same number.</p>
+    <p class="practice-muted">Your personal Top 5 is shown in the corner.</p></div>`;
+}
+window.startClockPractice = function(kind) {
+  practiceState = { type:"clock", kind, number:1, attempts:{}, hits:0, totalAttempts:0 };
+  renderClockTurn();
+};
+function renderClockTurn() {
+  const s = practiceState, kind = s.kind;
+  const ring = kind === "single" ? "SINGLE" : kind === "double" ? "DOUBLE" : "TREBLE";
+  const highlight = kind === "single" ? "single" : kind === "double" ? "double" : "triple";
+  practiceContent().innerHTML = `<div class="practice-panel">
+    <div class="practice-progress">${s.number}/20</div>
+    <svg class="practice-board" viewBox="0 0 300 300" role="img" aria-label="Dartboard target ${ring} ${s.number}">
+      <circle cx="150" cy="150" r="143" fill="#111" stroke="#ddd" stroke-width="2"/>
+      <circle cx="150" cy="150" r="125" fill="#f3f0e5" stroke="#222" stroke-width="2"/>
+      <circle cx="150" cy="150" r="105" fill="#1d1d1d" stroke="#aaa" stroke-width="2"/>
+      <circle cx="150" cy="150" r="83" fill="#f3f0e5" stroke="#222" stroke-width="2"/>
+      <circle cx="150" cy="150" r="66" fill="#1d1d1d" stroke="#aaa" stroke-width="2"/>
+      <circle cx="150" cy="150" r="43" fill="#f3f0e5" stroke="#222" stroke-width="2"/>
+      <circle cx="150" cy="150" r="24" fill="#1b8d48" stroke="#ddd" stroke-width="2"/>
+      <circle cx="150" cy="150" r="11" fill="#d92727" stroke="#ddd" stroke-width="2"/>
+      <circle cx="150" cy="150" r="${highlight === "double" ? 132 : highlight === "triple" ? 74 : 92}" fill="none" stroke="#20d968" stroke-width="${highlight === "single" ? 42 : 13}" opacity=".95"/>
+      <text x="150" y="158" fill="#20d968" font-size="24" font-weight="bold" text-anchor="middle">${s.number}</text>
+    </svg>
+    <div class="practice-target-label">HIT ${ring} ${s.number}</div>
+    <p class="practice-subtitle">Hits: ${s.hits} · Attempts: ${s.totalAttempts}</p>
+    <div class="practice-hit-miss"><button onclick="recordClockResult(true)">HIT</button><button onclick="recordClockResult(false)">MISS</button></div>
+  </div>`;
+}
+window.recordClockResult = function(hit) {
+  const s = practiceState; if (!s || s.type !== "clock") return;
+  s.attempts[s.number] = (s.attempts[s.number] || 0) + 1;
+  s.totalAttempts++;
+  if (hit) { s.hits++; s.number++; }
+  if (s.number > 20) return finishClockPractice();
+  renderClockTurn();
+};
+function finishClockPractice() {
+  const s = practiceState;
+  const accuracy = s.totalAttempts ? s.hits / s.totalAttempts * 100 : 0;
+  practiceSubmitRecord("clock_" + s.kind, s.totalAttempts, "Around the Clock", {}, false, " attempts");
+  const rows = Array.from({length:20}, (_,i) => i+1).map(n =>
+    `<div class="practice-results-row"><span>${n}</span><strong>${s.attempts[n] || 0} attempts</strong></div>`
+  ).join("");
+  practiceContent().innerHTML = `<div class="practice-panel"><h3>Challenge complete!</h3>
+    <div class="practice-stat-grid">${practiceStatsCard(accuracy.toFixed(1)+"%","Accuracy")}${practiceStatsCard(s.totalAttempts,"Total attempts")}</div>
+    <h3 style="margin-top:18px">Attempts per number</h3>${rows}
+    <button class="practice-red-button" onclick="renderClockSetup('clock-${s.kind}')">PRACTISE AGAIN</button></div>`;
+  practiceState = null;
+};
+
+// ----- Scoring modes.
+function renderScoringHome() {
+  const content = practiceContent(); if (!content) return;
+  content.innerHTML = `<div class="practice-panel"><h3>Choose a scoring challenge</h3>
+    <button class="practice-row" onclick="startScoringMode('20s')">20s</button>
+    <button class="practice-row" onclick="startScoringMode('19s')">19s</button>
+    <button class="practice-row" onclick="startScoringMode('99darts')">99 Darts</button></div>`;
+}
+window.startScoringMode = function(mode) {
+  if (mode === "20s" || mode === "19s") {
+    practiceState = { type:"streak", mode, streak:0, best:0, attempts:0 };
+    practiceLeaderboard("scoring_" + mode, mode, " hits");
+    renderStreakTurn();
+  } else {
+    practiceState = { type:"99darts", darts:0, score:0, visits:0, pending:[], mode:"total" };
+    practiceEntryMode = "total"; practiceDarts = []; practiceMultiplier = 1;
+    practiceLeaderboard("scoring_99darts", "99 Darts", " pts");
+    render99DartsTurn();
+  }
+};
+function renderStreakTurn() {
+  const s = practiceState;
+  practiceContent().innerHTML = `<div class="practice-panel"><div class="practice-big-number">${s.streak}</div>
+    <div class="practice-target-label">HIT ${s.mode === "20s" ? "20" : "19"}</div>
+    <p class="practice-subtitle">Current streak</p>
+    <div class="practice-hit-miss"><button onclick="recordStreakResult(true)">HIT</button><button onclick="recordStreakResult(false)">MISS</button></div>
+    <p class="practice-subtitle">Press MISS when you miss the target. Your streak ends.</p></div>`;
+}
+window.recordStreakResult = function(hit) {
+  const s = practiceState; if (!s || s.type !== "streak") return;
+  if (hit) { s.streak++; s.attempts++; renderStreakTurn(); return; }
+  const score = s.streak;
+  practiceSubmitRecord("scoring_" + s.mode, score, s.mode);
+  practiceContent().innerHTML = `<div class="practice-panel"><h3>Round finished</h3>
+    <div class="practice-big-number">${score}</div><p class="practice-subtitle">Consecutive hits</p>
+    <button class="practice-red-button" onclick="startScoringMode('${s.mode}')">PRACTISE AGAIN</button></div>`;
+  practiceState = null;
+};
+
+function render99DartsTurn() {
+  const s = practiceState;
+  const average = s.darts ? (s.score / s.darts * 3).toFixed(2) : "0.00";
+  practiceContent().innerHTML = `<div class="practice-panel">
+    <div class="practice-stat-grid">${practiceStatsCard(s.score,"Total score")}${practiceStatsCard(s.darts+"/99","Darts thrown")}${practiceStatsCard(average,"3-dart average")}${practiceStatsCard(s.visits,"Visits")}</div>
+    <div class="practice-controls" style="margin-top:16px"><button class="${practiceEntryMode==="total"?"active":""}" onclick="setPracticeEntryMode('total')">Total Score</button><button class="${practiceEntryMode==="darts"?"active":""}" onclick="setPracticeEntryMode('darts')">Individual Darts</button></div>
+    <div id="practice99Entry"></div></div>`;
+  render99Entry();
+}
+window.setPracticeEntryMode = function(mode) {
+  practiceEntryMode = mode; practiceDarts = []; practiceMultiplier = 1; render99DartsTurn();
+};
+function render99Entry() {
+  const area = document.getElementById("practice99Entry"); if (!area) return;
+  if (practiceEntryMode === "total") {
+    area.innerHTML = `<h3>Visit ${practiceState.visits+1} · ${Math.min(3,99-practiceState.darts)} darts</h3>
+      <input class="practice-input" id="practice99Total" type="number" min="0" max="180" placeholder="Visit score">
+      <button class="practice-red-button" onclick="submit99Total()">SUBMIT VISIT</button>`;
+  } else {
+    area.innerHTML = `<h3>Visit ${practiceState.visits+1}</h3>
+      <div class="practice-controls">${[1,2,3].map(n=>`<button class="${practiceMultiplier===n?"active":""}" onclick="setPracticeMultiplier(${n})">${["","Single","Double","Triple"][n]}</button>`).join("")}</div>
+      <div class="practice-number-grid">${Array.from({length:20},(_,i)=>i+1).map(n=>`<button onclick="addPractice99Dart(${n})">${n}</button>`).join("")}<button onclick="addPractice99Dart(25)">25</button><button onclick="addPractice99Dart(0)">MISS</button></div>
+      <p class="practice-muted">Darts: ${practiceDarts.length}/3 · Visit score: ${practiceDarts.reduce((a,d)=>a+d.score,0)}</p>
+      <button class="practice-red-button" onclick="submit99Darts()">SUBMIT VISIT</button>`;
+  }
+}
+window.setPracticeMultiplier = function(multiplier) { practiceMultiplier = multiplier; render99Entry(); };
+window.addPractice99Dart = function(number) {
+  if (practiceDarts.length >= Math.min(3,99-practiceState.darts)) return;
+  if (number === 25 && practiceMultiplier === 3) return;
+  practiceDarts.push({score:number===0?0:number*practiceMultiplier});
+  practiceMultiplier = 1; render99Entry();
+};
+window.submit99Total = function() {
+  const input = document.getElementById("practice99Total");
+  const score = Number(input?.value);
+  if (!input || input.value.trim()==="" || !Number.isInteger(score) || score<0 || score>180) { alert("Enter a score from 0 to 180."); return; }
+  apply99Visit(score, Math.min(3,99-practiceState.darts));
+};
+window.submit99Darts = function() {
+  if (!practiceDarts.length) { alert("Enter at least one dart."); return; }
+  const count = practiceDarts.length, score = practiceDarts.reduce((a,d)=>a+d.score,0);
+  apply99Visit(score,count); practiceDarts=[]; practiceMultiplier=1;
+};
+function apply99Visit(score, darts) {
+  const s=practiceState; s.score+=score; s.darts+=darts; s.visits++;
+  if (s.darts>=99) {
+    practiceSubmitRecord("scoring_99darts",s.score,"99 Darts", {average:(s.score/99*3).toFixed(2)});
+    practiceContent().innerHTML=`<div class="practice-panel"><h3>99 Darts complete!</h3><div class="practice-stat-grid">
+      ${practiceStatsCard(s.score,"Total score")}${practiceStatsCard((s.score/99*3).toFixed(2),"3-dart average")}</div>
+      <button class="practice-red-button" onclick="startScoringMode('99darts')">PRACTISE AGAIN</button></div>`;
+    practiceState=null; return;
+  }
+  render99DartsTurn();
+}
+
+// ----- Random checkouts: 10 legs, up to 9 darts per checkout, double out.
+const checkoutBogeys = new Set([159,162,163,165,166,168,169]);
+function generateCheckoutNumber() {
+  const options = [];
+  for (let n=2;n<=170;n++) if (!checkoutBogeys.has(n)) options.push(n);
+  return options[Math.floor(Math.random()*options.length)];
+}
+function renderCheckoutSetup() {
+  practiceLeaderboard("checkouts","Best checkout","");
+  practiceContent().innerHTML = `<button class="practice-red-button" onclick="startCheckoutPractice()">PRACTISE</button>
+    <div class="practice-panel"><h3>Random Checkouts</h3><p>10 random checkouts. You have 9 darts (3 visits) to finish each one. Every checkout must end on a double.</p>
+    <p class="practice-muted">The leaderboard records your highest checkout completed in three darts or fewer.</p></div>`;
+}
+window.startCheckoutPractice = function() {
+  practiceState={type:"checkouts",round:0,target:generateCheckoutNumber(),remaining:0,darts:0,visits:0,score:0,highCheckout:0,results:[],pendingDarts:[],lastWasDouble:false};
+  practiceEntryMode="total"; practiceDarts=[]; practiceMultiplier=1; renderCheckoutTurn();
+};
+function renderCheckoutTurn() {
+  const s=practiceState;
+  practiceContent().innerHTML=`<div class="practice-panel">
+    <div class="practice-progress">Checkout ${s.round+1}/10</div>
+    <div class="practice-big-number">${s.target}</div>
+    <p class="practice-subtitle">Darts used: ${s.darts}/9 · Remaining: ${s.target-s.score}</p>
+    <div class="practice-controls"><button class="${practiceEntryMode==="total"?"active":""}" onclick="setCheckoutEntryMode('total')">Total Score</button><button class="${practiceEntryMode==="darts"?"active":""}" onclick="setCheckoutEntryMode('darts')">Individual Darts</button></div>
+    <div id="checkoutEntryArea"></div>
+    <p class="practice-muted">Finish exactly on zero with a double. You can use three visits of three darts.</p>
+  </div>`;
+  renderCheckoutEntry();
+}
+window.setCheckoutEntryMode=function(mode){practiceEntryMode=mode;practiceDarts=[];practiceMultiplier=1;renderCheckoutTurn();};
+function renderCheckoutEntry() {
+  const area=document.getElementById("checkoutEntryArea"); if(!area)return;
+  const s=practiceState, dartsLeft=9-s.darts;
+  if(practiceEntryMode==="total"){
+    area.innerHTML=`<h3>Visit ${Math.floor(s.darts/3)+1} · ${Math.min(3,dartsLeft)} darts</h3>
+      <input class="practice-input" id="checkoutVisitScore" type="number" min="0" max="180" placeholder="Visit score">
+      <label class="practice-row-select"><span>Final dart was a double</span><input id="checkoutVisitDouble" type="checkbox"></label>
+      <button class="practice-red-button" onclick="submitCheckoutTotal()">SUBMIT VISIT</button>`;
+  }else{
+    area.innerHTML=`<h3>Visit ${Math.floor(s.darts/3)+1}</h3>
+      <div class="practice-controls">${[1,2,3].map(n=>`<button class="${practiceMultiplier===n?"active":""}" onclick="setCheckoutMultiplier(${n})">${["","Single","Double","Triple"][n]}</button>`).join("")}</div>
+      <div class="practice-number-grid">${Array.from({length:20},(_,i)=>i+1).map(n=>`<button onclick="addCheckoutDart(${n})">${n}</button>`).join("")}<button onclick="addCheckoutDart(25)">25</button><button onclick="addCheckoutDart(0)">MISS</button></div>
+      <p class="practice-muted">Darts: ${practiceDarts.length}/3 · Visit score: ${practiceDarts.reduce((a,d)=>a+d.score,0)}</p>
+      <button class="practice-red-button" onclick="submitCheckoutDarts()">SUBMIT VISIT</button>`;
+  }
+}
+window.setCheckoutMultiplier=function(n){practiceMultiplier=n;renderCheckoutEntry();};
+window.addCheckoutDart=function(n){
+  if(practiceDarts.length>=Math.min(3,9-practiceState.darts))return;
+  if(n===25&&practiceMultiplier===3)return;
+  practiceDarts.push({number:n,multiplier:n===0?1:practiceMultiplier,score:n===0?0:n*practiceMultiplier,isDouble:n!==0&&practiceMultiplier===2});
+  practiceMultiplier=1;renderCheckoutEntry();
+};
+window.submitCheckoutTotal=function(){
+  const input=document.getElementById("checkoutVisitScore"), double=document.getElementById("checkoutVisitDouble");
+  const score=Number(input?.value);
+  if(!input||input.value.trim()===""||!Number.isInteger(score)||score<0||score>180){alert("Enter a visit score from 0 to 180.");return;}
+  applyCheckoutVisit(score,Math.min(3,9-practiceState.darts),!!double?.checked);
+};
+window.submitCheckoutDarts=function(){
+  if(!practiceDarts.length){alert("Enter at least one dart.");return;}
+  const darts=practiceDarts.slice(),score=darts.reduce((a,d)=>a+d.score,0);
+  const count=darts.length,last=darts[darts.length-1];
+  practiceDarts=[];practiceMultiplier=1;
+  applyCheckoutVisit(score,count,!!last.isDouble);
+};
+function applyCheckoutVisit(score,darts,lastDouble){
+  const s=practiceState; s.darts+=darts;s.score+=score;
+  const left=s.target-s.score;
+  if(left===0&&lastDouble){
+    const used=s.darts;
+    s.results.push({target:s.target,success:true,darts:used});
+    if(used<=3)s.highCheckout=Math.max(s.highCheckout,s.target);
+    return nextRandomCheckout();
+  }
+  if(left<=0||s.darts>=9){
+    s.results.push({target:s.target,success:false,darts:s.darts});
+    return nextRandomCheckout();
+  }
+  if(s.darts%3===0){renderCheckoutTurn();return;}
+  renderCheckoutTurn();
+}
+function nextRandomCheckout(){
+  const s=practiceState;s.round++;
+  if(s.round>=10)return finishCheckoutPractice();
+  s.target=generateCheckoutNumber();s.darts=0;s.score=0;renderCheckoutTurn();
+}
+function finishCheckoutPractice(){
+  const s=practiceState;
+  if(s.highCheckout>0)practiceSubmitRecord("checkouts",s.highCheckout,"Best checkout");
+  const completed=s.results.filter(r=>r.success).length;
+  practiceContent().innerHTML=`<div class="practice-panel"><h3>Round complete!</h3>
+    <div class="practice-stat-grid">${practiceStatsCard(completed+"/10","Checkouts completed")}${practiceStatsCard(s.highCheckout||"—","Highest checkout in 3 darts")}</div>
+    <h3 style="margin-top:18px">Checkout results</h3>${s.results.map(r=>`<div class="practice-results-row"><span>${r.target}</span><strong>${r.success?"Finished in "+r.darts+" darts":"Missed"}</strong></div>`).join("")}
+    <button class="practice-red-button" onclick="renderCheckoutSetup()">PRACTISE AGAIN</button></div>`;
+  practiceState=null;
+}
+
+// ----- Bullseye: 99 darts, scoring 25 / 50 / 0.
+function renderBullseyeSetup(){
+  practiceLeaderboard("bullseye","Bullseye"," pts");
+  practiceContent().innerHTML=`<button class="practice-red-button" onclick="startBullseyePractice()">PRACTISE</button>
+    <div class="practice-panel"><h3>Bullseye challenge</h3><p>Throw 99 darts. Register 25 for Outer Bull, 50 for Bullseye or 0 for Outside.</p></div>`;
+}
+window.startBullseyePractice=function(){
+  practiceState={type:"bullseye",score:0,darts:0,hits25:0,hits50:0,misses:0};
+  renderBullseyeTurn();
+};
+function renderBullseyeTurn(){
+  const s=practiceState;
+  practiceContent().innerHTML=`<div class="practice-panel"><div class="practice-big-number">${s.score}</div>
+    <p class="practice-subtitle">Total points</p><div class="practice-progress">${99-s.darts} darts left</div>
+    <div class="practice-hit-miss"><button onclick="recordBullseyeDart(50)">BULLSEYE<br>50</button><button onclick="recordBullseyeDart(25)">OUTER BULL<br>25</button></div>
+    <button class="practice-red-button" style="background:#07100b;border-color:#20d968" onclick="recordBullseyeDart(0)">OUTSIDE · 0</button>
+    <p class="practice-subtitle">50s: ${s.hits50} · 25s: ${s.hits25} · Misses: ${s.misses}</p></div>`;
+}
+window.recordBullseyeDart=function(value){
+  const s=practiceState;if(!s||s.type!=="bullseye")return;
+  s.score+=value;s.darts++;
+  if(value===50)s.hits50++;else if(value===25)s.hits25++;else s.misses++;
+  if(s.darts>=99){
+    practiceSubmitRecord("bullseye",s.score,"Bullseye");
+    practiceContent().innerHTML=`<div class="practice-panel"><h3>Practice complete!</h3>
+      <div class="practice-stat-grid">${practiceStatsCard(s.score,"Total points")}${practiceStatsCard((s.score/99*3).toFixed(2),"3-dart average")}${practiceStatsCard(s.hits50,"Bullseyes")}${practiceStatsCard(s.hits25,"Outer bulls")}</div>
+      <button class="practice-red-button" onclick="renderBullseyeSetup()">PRACTISE AGAIN</button></div>`;
+    practiceState=null;return;
+  }
+  renderBullseyeTurn();
+};
+
+// Build dynamic practice screens when the app script loads.
+practiceCreatePages();
