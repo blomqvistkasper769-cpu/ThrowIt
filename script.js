@@ -450,9 +450,6 @@ window.start501Match = function(type = "friend") {
     turnStartScore: 501,
     history: [],
     finished: false
-  };Jag delar upp det i **5 block totalt** i stället för 3. Originalfilen är större än jag först räknade med, och då minskar risken att något kapas. Fortfarande bara en enda `script.js`-fil.
-
-```javascript
   currentDarts = [];
   selectedMultiplier = 1;
   botTurnRunning = false;
