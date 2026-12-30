@@ -24,10 +24,8 @@ let dartbotTimer = null;
 let dartbotBullupRound = 1;
 let dartbotBullupOrder = [0, 1];
 let dartbotBullupScores = [null, null];
-let dartbotBullupResults = [null, null];
 let dartbotSettings = null;
 let dartbotThrowNumber = 0;
-let dartbotLastMatchInfo = "";
 
 /* =========================================
    SHARED THROWIT DARTBOARD
@@ -79,14 +77,23 @@ function createThrowItDartboard(mountId) {
       role="img"
       aria-label="Unbranded competition dartboard">
 
-      <!-- Outer board and number ring -->
+      <defs>
+        <radialGradient id="dartboardBackground">
+          <stop offset="0%" stop-color="#292929"/>
+          <stop offset="100%" stop-color="#090909"/>
+        </radialGradient>
+
+        <filter id="dartShadow">
+          <feGaussianBlur stdDeviation="2"/>
+        </filter>
+      </defs>
+
       <circle cx="150" cy="150" r="147"
-        fill="#090909" stroke="#777" stroke-width="2"/>
+        fill="url(#dartboardBackground)"
+        stroke="#777" stroke-width="2"/>
 
       <circle cx="150" cy="150" r="130"
         fill="#111" stroke="#aaa" stroke-width="2"/>
-
-      <!-- Number sectors -->
   `;
 
   numbers.forEach((number, index) => {
@@ -95,12 +102,11 @@ function createThrowItDartboard(mountId) {
     const end = center + 9;
 
     const isDark = index % 2 === 0;
-
     const singleColor = isDark ? "#171717" : "#e8dfc9";
     const ringColor = isDark ? "#c52d32" : "#16834b";
 
     board += `
-      <!-- Outer single -->
+      <!-- Single scoring areas -->
       <path
         d="${segmentPath(15, 110, start, end)}"
         fill="${singleColor}"
@@ -108,19 +114,19 @@ function createThrowItDartboard(mountId) {
         stroke-width="0.8"
       />
 
-      <!-- Triple -->
+      <!-- Triple ring: closer to the centre -->
       <path
-        d="${segmentPath(80, 88, start, end)}"
+        d="${segmentPath(68, 75, start, end)}"
         fill="${ringColor}"
-        stroke="#c7c7c7"
+        stroke="#ccc"
         stroke-width="1"
       />
 
-      <!-- Double -->
+      <!-- Double ring -->
       <path
         d="${segmentPath(110, 122, start, end)}"
         fill="${ringColor}"
-        stroke="#c7c7c7"
+        stroke="#ccc"
         stroke-width="1"
       />
     `;
@@ -141,7 +147,7 @@ function createThrowItDartboard(mountId) {
   });
 
   board += `
-      <!-- Inner bull -->
+      <!-- Outer bull -->
       <circle cx="150" cy="150" r="15"
         fill="#16834b"
         stroke="#ddd"
@@ -153,20 +159,20 @@ function createThrowItDartboard(mountId) {
         stroke="#eee"
         stroke-width="1.5"/>
 
-      <!-- Wire rings -->
-      <circle cx="150" cy="150" r="80"
-        fill="none" stroke="#bbb" stroke-width="1.3"/>
+      <!-- Scoring ring wires -->
+      <circle cx="150" cy="150" r="68"
+        fill="none" stroke="#bbb" stroke-width="1.2"/>
 
-      <circle cx="150" cy="150" r="88"
-        fill="none" stroke="#bbb" stroke-width="1.3"/>
+      <circle cx="150" cy="150" r="75"
+        fill="none" stroke="#bbb" stroke-width="1.2"/>
 
       <circle cx="150" cy="150" r="110"
-        fill="none" stroke="#bbb" stroke-width="1.3"/>
+        fill="none" stroke="#bbb" stroke-width="1.2"/>
 
       <circle cx="150" cy="150" r="122"
-        fill="none" stroke="#bbb" stroke-width="1.3"/>
+        fill="none" stroke="#bbb" stroke-width="1.2"/>
 
-      <!-- Radial wires between all sectors -->
+      <!-- Radial wires -->
       <g stroke="#aaa" stroke-width="1.1">
   `;
 
@@ -186,21 +192,8 @@ function createThrowItDartboard(mountId) {
   board += `
       </g>
 
-      <!-- Dartbot dart marker -->
-      <g id="dartbotArrow">
-        <line
-          x1="150" y1="150"
-          x2="150" y2="65"
-          stroke="#20d968"
-          stroke-width="5"
-          stroke-linecap="round"
-        />
-        <path
-          d="M150 48 L140 68 L160 68 Z"
-          fill="#20d968"
-        />
-        <circle cx="150" cy="150" r="5" fill="#fff"/>
-      </g>
+      <!-- Dart markers -->
+      <g id="dartbotArrow"></g>
 
     </svg>
   `;
@@ -210,14 +203,12 @@ function createThrowItDartboard(mountId) {
   console.log("🎯 ThrowIt dartboard created:", mountId);
 }
 
-/* Make the shared board creator available to future features */
 window.createThrowItDartboard = createThrowItDartboard;
 
-/* Create the Dartbot match board */
 createThrowItDartboard("dartbotBoardMount");
 
 /* =========================================
-   BOT SELECTION
+   DARTBOT SELECTION
    ========================================= */
 
 window.selectDartbot = function(name) {
@@ -226,7 +217,10 @@ window.selectDartbot = function(name) {
   selectedDartbot = name;
 
   document.querySelectorAll(".dartbot-card").forEach(card => {
-    card.classList.toggle("selected", card.dataset.bot === name);
+    card.classList.toggle(
+      "selected",
+      card.dataset.bot === name
+    );
   });
 };
 
@@ -251,7 +245,6 @@ window.startDartbotBullup = function() {
   dartbotBullupRound = 1;
   dartbotBullupOrder = [0, 1];
   dartbotBullupScores = [null, null];
-  dartbotBullupResults = [null, null];
 
   document.getElementById("dartbotSetup").hidden = true;
   document.getElementById("dartbotBullup").hidden = false;
@@ -291,17 +284,10 @@ function updateBullupDisplay() {
   const playerButtons = document.getElementById("bullupPlayerButtons");
 
   playerButtons.hidden = dartbotBullupScores[0] !== null;
-
-  if (
-    dartbotBullupOrder[0] === 1 &&
-    dartbotBullupScores[1] === null
-  ) {
-    playerButtons.hidden = true;
-  }
 }
 
 window.submitBullupPlayer = function(score) {
-  if (dartbotBullupScores[0] !== null) return;
+  if (!dartbotSettings || dartbotBullupScores[0] !== null) return;
 
   dartbotBullupScores[0] = score;
 
@@ -396,7 +382,7 @@ function finishBullupRoundIfReady() {
 }
 
 /* =========================================
-   START THE 501 MATCH
+   START 501 MATCH
    ========================================= */
 
 function startDartbotMatch(winnerIndex) {
@@ -447,7 +433,7 @@ function startDartbotMatch(winnerIndex) {
 }
 
 /* =========================================
-   DARTBOT THROW LOGIC
+   DARTBOT THROW GENERATOR
    ========================================= */
 
 function randomDartForLevel(level) {
@@ -500,6 +486,10 @@ function randomDartForLevel(level) {
   };
 }
 
+/* =========================================
+   SCHEDULE DARTBOT
+   ========================================= */
+
 function scheduleDartbotTurn(delay = 1000) {
   if (dartbotTimer) clearTimeout(dartbotTimer);
 
@@ -521,6 +511,10 @@ function isDartbotTurn() {
     return false;
   }
 }
+
+/* =========================================
+   PLAY DARTBOT TURN
+   ========================================= */
 
 function playDartbotTurn() {
   if (dartbotRunning || !dartbotSettings || !isDartbotTurn()) return;
@@ -575,10 +569,6 @@ function playDartbotTurn() {
 
     if (dartbotThrowNumber >= 3) {
       dartbotRunning = false;
-
-      document.getElementById("dartbotStatus").textContent =
-        "Turn complete.";
-
       return;
     }
 
@@ -628,7 +618,7 @@ function playDartbotTurn() {
 }
 
 /* =========================================
-   SHOW DART ON THE SHARED BOARD
+   REALISTIC DART GRAPHICS
    ========================================= */
 
 function showDartOnBoard(dart) {
@@ -638,6 +628,14 @@ function showDartOnBoard(dart) {
     console.warn("Dartboard arrow not found.");
     return;
   }
+
+  const dartColors = [
+    "#20d968",
+    "#f2c14e",
+    "#42a5f5"
+  ];
+
+  const color = dartColors[dartbotThrowNumber % 3];
 
   let angle = Math.random() * 360;
   let distance = 55 + Math.random() * 65;
@@ -654,33 +652,160 @@ function showDartOnBoard(dart) {
 
     const index = boardNumbers.indexOf(dart.number);
 
-    angle = index * 18 - 90 + (Math.random() * 10 - 5);
+    angle = index * 18 - 90 + (Math.random() * 8 - 4);
 
     if (dart.multiplier === 3) {
-      distance = 84;
+      distance = 71;
     } else if (dart.multiplier === 2) {
       distance = 116;
     } else {
-      distance = 65 + Math.random() * 35;
+      distance = 45 + Math.random() * 55;
     }
   }
 
   const radians = angle * Math.PI / 180;
 
-  const x = 150 + Math.cos(radians) * distance;
-  const y = 150 + Math.sin(radians) * distance;
+  const dx = Math.cos(radians);
+  const dy = Math.sin(radians);
 
-  const startX = x - Math.cos(radians) * 55;
-  const startY = y - Math.sin(radians) * 55;
+  const sideX = -dy;
+  const sideY = dx;
 
-  arrow.innerHTML =
-    '<line x1="' + startX + '" y1="' + startY +
-    '" x2="' + x + '" y2="' + y +
-    '" stroke="#20d968" stroke-width="5" stroke-linecap="round"/>' +
-    '<path d="M ' + x + ' ' + y +
-    ' l -10 -15 l 20 0 Z" fill="#20d968"/>' +
-    '<circle cx="' + x + '" cy="' + y +
-    '" r="5" fill="#ffffff"/>';
+  // Point where the dart hits the board
+  const tipX = 150 + dx * distance;
+  const tipY = 150 + dy * distance;
+
+  // Rear of the dart
+  const backX = tipX + dx * 48;
+  const backY = tipY + dy * 48;
+
+  // Flight position
+  const flightX = tipX + dx * 47;
+  const flightY = tipY + dy * 47;
+
+  arrow.innerHTML = `
+    <!-- Dart shadow -->
+    <line
+      x1="${tipX}" y1="${tipY}"
+      x2="${backX}" y2="${backY}"
+      stroke="#000"
+      stroke-width="9"
+      opacity=".35"
+      stroke-linecap="round"
+    />
+
+    <!-- Steel point -->
+    <line
+      x1="${tipX}" y1="${tipY}"
+      x2="${tipX + dx * 15}" y2="${tipY + dy * 15}"
+      stroke="#e5e9ec"
+      stroke-width="2"
+      stroke-linecap="round"
+    />
+
+    <!-- Barrel -->
+    <line
+      x1="${tipX + dx * 13}" y1="${tipY + dy * 13}"
+      x2="${tipX + dx * 31}" y2="${tipY + dy * 31}"
+      stroke="#c3cbd0"
+      stroke-width="7"
+      stroke-linecap="round"
+    />
+
+    <!-- Barrel shine -->
+    <line
+      x1="${tipX + dx * 14 + sideX * 1.5}"
+      y1="${tipY + dy * 14 + sideY * 1.5}"
+      x2="${tipX + dx * 29 + sideX * 1.5}"
+      y2="${tipY + dy * 29 + sideY * 1.5}"
+      stroke="#fff"
+      stroke-width="1.3"
+      opacity=".8"
+    />
+
+    <!-- Barrel grip -->
+    <g stroke="#68747a" stroke-width="1.3">
+      <line
+        x1="${tipX + dx * 17 + sideX * 3}"
+        y1="${tipY + dy * 17 + sideY * 3}"
+        x2="${tipX + dx * 17 - sideX * 3}"
+        y2="${tipY + dy * 17 - sideY * 3}"
+      />
+      <line
+        x1="${tipX + dx * 22 + sideX * 3}"
+        y1="${tipY + dy * 22 + sideY * 3}"
+        x2="${tipX + dx * 22 - sideX * 3}"
+        y2="${tipY + dy * 22 - sideY * 3}"
+      />
+      <line
+        x1="${tipX + dx * 27 + sideX * 3}"
+        y1="${tipY + dy * 27 + sideY * 3}"
+        x2="${tipX + dx * 27 - sideX * 3}"
+        y2="${tipY + dy * 27 - sideY * 3}"
+      />
+    </g>
+
+    <!-- Shaft -->
+    <line
+      x1="${tipX + dx * 31}" y1="${tipY + dy * 31}"
+      x2="${flightX}" y2="${flightY}"
+      stroke="#e1e6e9"
+      stroke-width="3"
+      stroke-linecap="round"
+    />
+
+    <!-- Flight fins -->
+    <path
+      d="
+        M ${flightX} ${flightY}
+        L ${flightX + sideX * 10 - dx * 9}
+          ${flightY + sideY * 10 - dy * 9}
+        L ${flightX + dx * 5}
+          ${flightY + dy * 5}
+        Z
+      "
+      fill="${color}"
+      stroke="#fff"
+      stroke-width=".8"
+    />
+
+    <path
+      d="
+        M ${flightX} ${flightY}
+        L ${flightX - sideX * 10 - dx * 9}
+          ${flightY - sideY * 10 - dy * 9}
+        L ${flightX + dx * 5}
+          ${flightY + dy * 5}
+        Z
+      "
+      fill="${color}"
+      stroke="#fff"
+      stroke-width=".8"
+    />
+
+    <!-- Rear flight detail -->
+    <line
+      x1="${flightX - sideX * 7}"
+      y1="${flightY - sideY * 7}"
+      x2="${flightX + sideX * 7}"
+      y2="${flightY + sideY * 7}"
+      stroke="#fff"
+      stroke-width="1"
+      opacity=".8"
+    />
+
+    <!-- Small shaft collar -->
+    <circle
+      cx="${tipX + dx * 31}"
+      cy="${tipY + dy * 31}"
+      r="3"
+      fill="#aeb7bd"
+      stroke="#fff"
+      stroke-width=".7"
+    />
+  `;
+
+  console.log("🎯 Dart displayed:", dart.label);
 }
 
 /* =========================================
@@ -744,4 +869,4 @@ function stopDartbot() {
   }
 }
 
-console.log("🎯 ThrowIt Dartbot and shared dartboard ready.");
+console.log("🎯 ThrowIt Dartbot and improved dartboard ready.");
