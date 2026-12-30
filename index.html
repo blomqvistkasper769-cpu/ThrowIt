@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -7,20 +8,16 @@
   <title>ThrowIt</title>
 
   <style>
-    [hidden] {
-      display: none !important;
-    }
+    [hidden] { display: none !important; }
 
-    .practice-list,
-    .match-list {
+    .practice-list, .match-list {
       display: flex;
       flex-direction: column;
       gap: 14px;
       margin-top: 25px;
     }
 
-    .practice-row,
-    .match-option {
+    .practice-row, .match-option {
       width: 100%;
       padding: 20px;
       border: 2px solid #20d968;
@@ -33,8 +30,7 @@
       cursor: pointer;
     }
 
-    .practice-row:active,
-    .match-option:active {
+    .practice-row:active, .match-option:active {
       background: #173b25;
     }
 
@@ -53,10 +49,7 @@
       color: white;
     }
 
-    .match-setting-box h3 {
-      margin-top: 0;
-      color: white;
-    }
+    .match-setting-box h3 { margin-top: 0; color: white; }
 
     .match-setting-box label {
       display: block;
@@ -65,8 +58,7 @@
       font-weight: 600;
     }
 
-    .match-setting-box input,
-    .match-setting-box select {
+    .match-setting-box input, .match-setting-box select {
       width: 100%;
       box-sizing: border-box;
       padding: 12px;
@@ -96,6 +88,105 @@
       cursor: pointer;
     }
 
+    /* DARTBOT SELECTION */
+
+    .dartbot-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      margin-top: 20px;
+    }
+
+    .dartbot-card {
+      min-width: 0;
+      padding: 13px 8px;
+      border: 2px solid #285337;
+      border-radius: 13px;
+      background: #101c14;
+      color: white;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+    }
+
+    .dartbot-card.selected {
+      border-color: #20d968;
+      background: #173b25;
+      box-shadow: 0 0 12px rgba(32,217,104,.15);
+    }
+
+    .dartbot-avatar {
+      display: block;
+      font-size: 35px;
+      margin-bottom: 5px;
+      animation: botFloat 2s ease-in-out infinite;
+    }
+
+    .dartbot-card:nth-child(even) .dartbot-avatar {
+      animation-delay: .4s;
+    }
+
+    @keyframes botFloat {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-4px); }
+    }
+
+    .dartbot-name {
+      display: block;
+      font-size: 15px;
+      font-weight: bold;
+    }
+
+    .dartbot-average {
+      display: block;
+      color: #20d968;
+      font-size: 12px;
+      margin-top: 4px;
+    }
+
+    .dartbot-settings {
+      margin-top: 22px;
+    }
+
+    .bullup-box {
+      padding: 18px;
+      margin-top: 20px;
+      background: #101c14;
+      border: 2px solid #20d968;
+      border-radius: 15px;
+      color: white;
+      text-align: center;
+    }
+
+    .bullup-score-buttons {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 9px;
+      margin-top: 18px;
+    }
+
+    .bullup-score-buttons button {
+      padding: 17px 5px;
+      border: 1px solid #20d968;
+      border-radius: 10px;
+      background: #07100b;
+      color: white;
+      font-size: 18px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .bullup-score-buttons button:active {
+      background: #20d968;
+      color: #07100b;
+    }
+
+    .bullup-order {
+      color: #20d968;
+      font-weight: bold;
+      min-height: 22px;
+    }
+
     /* MATCH GAME */
 
     .match-scoreboard {
@@ -116,7 +207,7 @@
 
     .match-player-card.active {
       border: 2px solid #20d968;
-      box-shadow: 0 0 12px rgba(32, 217, 104, 0.2);
+      box-shadow: 0 0 12px rgba(32,217,104,.2);
     }
 
     .match-player-name {
@@ -189,9 +280,7 @@
       color: #07100b;
     }
 
-    .match-entry-panel h3 {
-      margin-top: 5px;
-    }
+    .match-entry-panel h3 { margin-top: 5px; }
 
     .match-total-input {
       width: 100%;
@@ -296,9 +385,7 @@
       margin-top: 5px;
     }
 
-    .match-dart-slot.current {
-      border-color: #20d968;
-    }
+    .match-dart-slot.current { border-color: #20d968; }
 
     .match-input-status {
       color: #b7c8bb;
@@ -331,22 +418,43 @@
       margin: 15px 0;
     }
 
-    .match-finish-box h2 {
+    .match-finish-box h2 { color: #20d968; }
+
+    /* DARTBOT DARTBOARD */
+
+    .dartbot-board-box {
+      margin: 15px 0;
+      padding: 14px;
+      background: #101c14;
+      border: 1px solid #285337;
+      border-radius: 15px;
+      text-align: center;
+      color: white;
+    }
+
+    .dartbot-board {
+      display: block;
+      width: min(100%, 300px);
+      margin: 10px auto;
+    }
+
+    #dartbotArrow {
+      transition: transform .25s ease;
+    }
+
+    #dartbotStatus {
       color: #20d968;
+      min-height: 20px;
+      font-size: 13px;
+      font-weight: bold;
     }
 
     @media (max-width: 380px) {
-      .match-player-card {
-        padding: 10px 5px;
-      }
-
-      .match-remaining {
-        font-size: 32px;
-      }
-
-      .match-number-button {
-        padding: 11px 2px;
-      }
+      .match-player-card { padding: 10px 5px; }
+      .match-remaining { font-size: 32px; }
+      .match-number-button { padding: 11px 2px; }
+      .dartbot-grid { gap: 7px; }
+      .dartbot-card { padding: 10px 5px; }
     }
   </style>
 </head>
@@ -412,24 +520,20 @@
 
     <div class="analysis-options">
       <h3>Choose your analysis</h3>
-
       <button class="analysis-button" onclick="startAnalysis('full')">
         <strong>Full analysis</strong>
         <span>Use both camera angles for a more complete analysis.</span>
       </button>
-
       <button class="analysis-button" onclick="startAnalysis('single')">
         <strong>Single video analysis</strong>
         <span>Analyse one video angle.</span>
       </button>
-
       <p id="analysisMessage" class="note"></p>
     </div>
 
     <div class="throw-review">
       <h3>Detected throws</h3>
       <p>Review the possible throws found in your video.</p>
-
       <button onclick="detectThrows()">Find my throws</button>
       <button onclick="testPoseOnVideo()">Test AI body tracking</button>
       <p id="detectionMessage">Upload a video to get started.</p>
@@ -438,14 +542,12 @@
       <div id="throwPlayer" class="upload-box" hidden>
         <h3 id="throwTitle">Throw 1</h3>
         <video id="throwClip" controls></video>
-
         <div>
           <button onclick="setThrowStart()">Set start</button>
           <button onclick="setThrowEnd()">Set end</button>
           <button onclick="saveThrowClip()">Save throw</button>
           <p id="clipMessage">No start or end selected.</p>
         </div>
-
         <p>Replay your throw and study your technique.</p>
         <button onclick="closeThrowPlayer()">Close player</button>
       </div>
@@ -467,7 +569,6 @@
   <section id="exercises" hidden>
     <button class="back" onclick="showPage('home')">← Back</button>
     <h2>Practice</h2>
-
     <div class="practice-list">
       <button class="practice-row" onclick="showPage('match')">Match</button>
       <button class="practice-row" type="button">Scoring</button>
@@ -483,16 +584,10 @@
     <button class="back" onclick="showPage('exercises')">← Back</button>
     <h2>Match</h2>
     <p>Choose how you want to play.</p>
-
     <div class="match-list">
       <button class="match-option" onclick="showPage('match-friend')">
         Play Against a Friend
       </button>
-
-      <button class="match-option" onclick="showPage('match-online')">
-        Play Online
-      </button>
-
       <button class="match-option" onclick="showPage('match-dartbot')">
         Play Against Dartbot
       </button>
@@ -507,17 +602,14 @@
     <div class="match-settings">
       <div class="match-setting-box">
         <h3>Players</h3>
-
         <label for="player1Name">Player 1</label>
         <input type="text" id="player1Name" value="Player 1" maxlength="20">
-
         <label for="player2Name">Player 2</label>
         <input type="text" id="player2Name" value="Player 2" maxlength="20">
       </div>
 
       <div class="match-setting-box">
         <h3>Match format</h3>
-
         <label for="bestOfLegs">Best of X Legs</label>
         <select id="bestOfLegs">
           <option value="1">1 Leg</option>
@@ -526,7 +618,6 @@
           <option value="7">7 Legs</option>
           <option value="9">9 Legs</option>
         </select>
-
         <label for="bestOfSets">Best of X Sets</label>
         <select id="bestOfSets">
           <option value="1">1 Set</option>
@@ -539,26 +630,20 @@
 
       <div class="match-setting-box">
         <h3>Game mode</h3>
-
         <label for="gameMode">Starting score</label>
         <select id="gameMode" disabled>
           <option value="501" selected>501</option>
         </select>
-
-        <p class="premium-note">
-          ★ Premium required to unlock other starting scores.
-        </p>
+        <p class="premium-note">★ Premium required to unlock other starting scores.</p>
       </div>
 
       <div class="match-setting-box">
         <h3>In / Out</h3>
-
         <label for="gameIn">Game In</label>
         <select id="gameIn">
           <option value="single" selected>Single In</option>
           <option value="double">Double In</option>
         </select>
-
         <label for="gameOut">Game Out</label>
         <select id="gameOut">
           <option value="single">Single Out</option>
@@ -572,8 +657,131 @@
     </div>
   </section>
 
+  <section id="match-dartbot" hidden>
+    <button class="back" onclick="showPage('match')">← Back</button>
+    <h2>Play Against Dartbot</h2>
+    <p>Choose your opponent.</p>
+
+    <div id="dartbotSetup">
+      <div id="dartbotGrid" class="dartbot-grid">
+        <button class="dartbot-card" data-bot="James" onclick="selectDartbot('James')">
+          <span class="dartbot-avatar">🤖</span>
+          <span class="dartbot-name">James</span>
+          <span class="dartbot-average">10 average</span>
+        </button>
+        <button class="dartbot-card" data-bot="Oliver" onclick="selectDartbot('Oliver')">
+          <span class="dartbot-avatar">🧑‍🚀</span>
+          <span class="dartbot-name">Oliver</span>
+          <span class="dartbot-average">20 average</span>
+        </button>
+        <button class="dartbot-card" data-bot="Harry" onclick="selectDartbot('Harry')">
+          <span class="dartbot-avatar">🧑‍🎤</span>
+          <span class="dartbot-name">Harry</span>
+          <span class="dartbot-average">30 average</span>
+        </button>
+        <button class="dartbot-card" data-bot="George" onclick="selectDartbot('George')">
+          <span class="dartbot-avatar">🧔</span>
+          <span class="dartbot-name">George</span>
+          <span class="dartbot-average">40 average</span>
+        </button>
+        <button class="dartbot-card" data-bot="Charlie" onclick="selectDartbot('Charlie')">
+          <span class="dartbot-avatar">👨‍🦱</span>
+          <span class="dartbot-name">Charlie</span>
+          <span class="dartbot-average">50 average</span>
+        </button>
+        <button class="dartbot-card" data-bot="Jack" onclick="selectDartbot('Jack')">
+          <span class="dartbot-avatar">🧑‍🦰</span>
+          <span class="dartbot-name">Jack</span>
+          <span class="dartbot-average">60 average</span>
+        </button>
+        <button class="dartbot-card" data-bot="Thomas" onclick="selectDartbot('Thomas')">
+          <span class="dartbot-avatar">🧑‍💼</span>
+          <span class="dartbot-name">Thomas</span>
+          <span class="dartbot-average">70 average</span>
+        </button>
+        <button class="dartbot-card" data-bot="William" onclick="selectDartbot('William')">
+          <span class="dartbot-avatar">🧑‍🚒</span>
+          <span class="dartbot-name">William</span>
+          <span class="dartbot-average">80 average</span>
+        </button>
+        <button class="dartbot-card" data-bot="Henry" onclick="selectDartbot('Henry')">
+          <span class="dartbot-avatar">🕴️</span>
+          <span class="dartbot-name">Henry</span>
+          <span class="dartbot-average">90 average</span>
+        </button>
+        <button class="dartbot-card" data-bot="Edward" onclick="selectDartbot('Edward')">
+          <span class="dartbot-avatar">🥷</span>
+          <span class="dartbot-name">Edward</span>
+          <span class="dartbot-average">100 average</span>
+        </button>
+      </div>
+
+      <div class="match-settings dartbot-settings">
+        <div class="match-setting-box">
+          <h3>Match format</h3>
+          <label for="botBestOfLegs">Best of X Legs</label>
+          <select id="botBestOfLegs">
+            <option value="1">1 Leg</option>
+            <option value="3" selected>3 Legs</option>
+            <option value="5">5 Legs</option>
+            <option value="7">7 Legs</option>
+            <option value="9">9 Legs</option>
+          </select>
+          <label for="botBestOfSets">Best of X Sets</label>
+          <select id="botBestOfSets">
+            <option value="1">1 Set</option>
+            <option value="3" selected>3 Sets</option>
+            <option value="5">5 Sets</option>
+            <option value="7">7 Sets</option>
+            <option value="9">9 Sets</option>
+          </select>
+        </div>
+
+        <div class="match-setting-box">
+          <h3>Game mode</h3>
+          <label>Starting score</label>
+          <select disabled><option>501</option></select>
+          <p class="premium-note">★ Premium required to unlock other starting scores.</p>
+        </div>
+
+        <div class="match-setting-box">
+          <h3>In / Out</h3>
+          <label for="botGameIn">Game In</label>
+          <select id="botGameIn">
+            <option value="single" selected>Single In</option>
+            <option value="double">Double In</option>
+          </select>
+          <label for="botGameOut">Game Out</label>
+          <select id="botGameOut">
+            <option value="single">Single Out</option>
+            <option value="double" selected>Double Out</option>
+          </select>
+        </div>
+
+        <button class="start-match-button" onclick="startDartbotBullup()">
+          Continue to Bull Up
+        </button>
+      </div>
+    </div>
+
+    <div id="dartbotBullup" class="bullup-box" hidden>
+      <h2>Bull Up</h2>
+      <p>Both players throw one dart at the bull.</p>
+      <p id="bullupRound" class="bullup-order">Round 1</p>
+      <p id="bullupInstruction">Player 1 throws first.</p>
+      <div id="bullupScores">Player 1: — · Dartbot: —</div>
+
+      <div id="bullupPlayerButtons" class="bullup-score-buttons">
+        <button onclick="submitBullupPlayer(0)">Miss<br>0</button>
+        <button onclick="submitBullupPlayer(25)">Outer Bull<br>25</button>
+        <button onclick="submitBullupPlayer(50)">Bullseye<br>50</button>
+      </div>
+      <p id="bullupMessage" class="match-message"></p>
+    </div>
+  </section>
+
   <section id="match-game" hidden>
-    <button class="back" onclick="showPage('match-friend')">← Match Settings</button>
+    <button class="back" onclick="backFromMatchGame()">← Match Settings</button>
     <h2>501 Match</h2>
 
     <div class="match-scoreboard">
@@ -581,42 +789,59 @@
         <div id="matchPlayerName0" class="match-player-name">Player 1</div>
         <div id="matchTurn0" class="match-turn-indicator"></div>
         <div id="matchRemaining0" class="match-remaining">501</div>
-        <div id="matchPlayerDetails0" class="match-player-details">
-          Legs: 0 · Sets: 0
-        </div>
+        <div id="matchPlayerDetails0" class="match-player-details">Legs: 0 · Sets: 0</div>
       </div>
-
       <div id="matchPlayerCard1" class="match-player-card">
         <div id="matchPlayerName1" class="match-player-name">Player 2</div>
         <div id="matchTurn1" class="match-turn-indicator"></div>
         <div id="matchRemaining1" class="match-remaining">501</div>
-        <div id="matchPlayerDetails1" class="match-player-details">
-          Legs: 0 · Sets: 0
-        </div>
+        <div id="matchPlayerDetails1" class="match-player-details">Legs: 0 · Sets: 0</div>
       </div>
     </div>
 
-    <div id="matchInfo" class="match-info">
-      Player 1 starts · Leg 1 · Set 1
+    <div id="matchInfo" class="match-info">Player 1 starts · Leg 1 · Set 1</div>
+
+    <div id="dartbotBoardBox" class="dartbot-board-box" hidden>
+      <strong id="dartbotStatus">Dartbot is ready.</strong>
+      <svg class="dartbot-board" viewBox="0 0 300 300" role="img" aria-label="Dartboard showing the bot's dart">
+        <circle cx="150" cy="150" r="137" fill="#171717" stroke="#aaaaaa" stroke-width="2"/>
+        <circle cx="150" cy="150" r="125" fill="#174c32" stroke="#dddddd" stroke-width="2"/>
+        <circle cx="150" cy="150" r="111" fill="#111111" stroke="#dddddd" stroke-width="1"/>
+        <circle cx="150" cy="150" r="82" fill="#174c32" stroke="#dddddd" stroke-width="1"/>
+        <circle cx="150" cy="150" r="68" fill="#111111" stroke="#dddddd" stroke-width="1"/>
+        <circle cx="150" cy="150" r="12" fill="#20d968" stroke="#eeeeee" stroke-width="1"/>
+        <circle cx="150" cy="150" r="5" fill="#d93434"/>
+        <g stroke="#dddddd" stroke-width="1">
+          <line x1="150" y1="13" x2="150" y2="138"/>
+          <line x1="150" y1="162" x2="150" y2="287"/>
+          <line x1="13" y1="150" x2="138" y2="150"/>
+          <line x1="162" y1="150" x2="287" y2="150"/>
+          <line x1="53" y1="53" x2="141" y2="141"/>
+          <line x1="159" y1="159" x2="247" y2="247"/>
+          <line x1="247" y1="53" x2="159" y2="141"/>
+          <line x1="141" y1="159" x2="53" y2="247"/>
+        </g>
+        <g id="dartbotArrow">
+          <line x1="150" y1="150" x2="150" y2="55" stroke="#20d968" stroke-width="5" stroke-linecap="round"/>
+          <path d="M150 40 L140 60 L160 60 Z" fill="#20d968"/>
+          <circle cx="150" cy="150" r="5" fill="#ffffff"/>
+        </g>
+      </svg>
+      <p id="dartbotLastThrow">Waiting for Dartbot...</p>
     </div>
 
     <div id="matchFinishBox" class="match-finish-box" hidden>
       <h2 id="matchWinnerText">Winner!</h2>
       <p id="matchFinishDetails"></p>
-      <button class="match-action-button" onclick="start501Match()">
-        New Match
-      </button>
+      <button class="match-action-button" onclick="newMatchFromFinish()">New Match</button>
     </div>
 
     <div id="matchEntryArea" class="match-entry-box">
       <div class="match-entry-tabs">
-        <button id="totalScoreTab" class="match-entry-tab active"
-          onclick="setMatchEntryMode('total')">
+        <button id="totalScoreTab" class="match-entry-tab active" onclick="setMatchEntryMode('total')">
           Total Score
         </button>
-
-        <button id="individualDartsTab" class="match-entry-tab"
-          onclick="setMatchEntryMode('darts')">
+        <button id="individualDartsTab" class="match-entry-tab" onclick="setMatchEntryMode('darts')">
           Individual Darts
         </button>
       </div>
@@ -624,25 +849,9 @@
       <div id="totalScorePanel" class="match-entry-panel">
         <h3>Enter Total Score</h3>
         <p>Enter the total score for your three darts.</p>
-
-        <input
-          id="totalScoreInput"
-          class="match-total-input"
-          type="number"
-          min="0"
-          max="180"
-          inputmode="numeric"
-          placeholder="0 - 180"
-        >
-
-        <button class="match-action-button" style="width:100%"
-          onclick="submitTotalScore()">
-          Submit Score
-        </button>
-
-        <p class="match-input-status">
-          Use Individual Darts if you need to finish on a double.
-        </p>
+        <input id="totalScoreInput" class="match-total-input" type="number" min="0" max="180" inputmode="numeric" placeholder="0 - 180">
+        <button class="match-action-button" style="width:100%" onclick="submitTotalScore()">Submit Score</button>
+        <p class="match-input-status">Use Individual Darts if you need to finish on a double.</p>
       </div>
 
       <div id="individualDartsPanel" class="match-entry-panel" hidden>
@@ -650,32 +859,15 @@
         <p>Select a multiplier and then a number.</p>
 
         <div class="match-dart-slots">
-          <div id="matchDartSlot0" class="match-dart-slot current">
-            Dart 1<strong>—</strong>
-          </div>
-          <div id="matchDartSlot1" class="match-dart-slot">
-            Dart 2<strong>—</strong>
-          </div>
-          <div id="matchDartSlot2" class="match-dart-slot">
-            Dart 3<strong>—</strong>
-          </div>
+          <div id="matchDartSlot0" class="match-dart-slot current">Dart 1<strong>—</strong></div>
+          <div id="matchDartSlot1" class="match-dart-slot">Dart 2<strong>—</strong></div>
+          <div id="matchDartSlot2" class="match-dart-slot">Dart 3<strong>—</strong></div>
         </div>
 
         <div class="match-multiplier-buttons">
-          <button id="multiplierSingle" class="match-multiplier-button active"
-            onclick="setMatchMultiplier(1)">
-            Single
-          </button>
-
-          <button id="multiplierDouble" class="match-multiplier-button"
-            onclick="setMatchMultiplier(2)">
-            Double
-          </button>
-
-          <button id="multiplierTriple" class="match-multiplier-button"
-            onclick="setMatchMultiplier(3)">
-            Triple
-          </button>
+          <button id="multiplierSingle" class="match-multiplier-button active" onclick="setMatchMultiplier(1)">Single</button>
+          <button id="multiplierDouble" class="match-multiplier-button" onclick="setMatchMultiplier(2)">Double</button>
+          <button id="multiplierTriple" class="match-multiplier-button" onclick="setMatchMultiplier(3)">Triple</button>
         </div>
 
         <div class="match-number-grid">
@@ -704,42 +896,19 @@
         </div>
 
         <div class="match-control-row">
-          <button class="match-secondary-button" onclick="undoMatchDart()">
-            Undo Dart
-          </button>
-          <button class="match-secondary-button" onclick="clearMatchDarts()">
-            Clear Darts
-          </button>
+          <button class="match-secondary-button" onclick="undoMatchDart()">Undo Dart</button>
+          <button class="match-secondary-button" onclick="clearMatchDarts()">Clear Darts</button>
         </div>
-
-        <p id="matchDartStatus" class="match-input-status">
-          Choose your first dart.
-        </p>
+        <p id="matchDartStatus" class="match-input-status">Choose your first dart.</p>
       </div>
 
       <p id="matchMessage" class="match-message"></p>
 
       <div class="match-control-row">
-        <button class="match-secondary-button" onclick="undoMatchTurn()">
-          Undo Last Turn
-        </button>
-        <button class="match-secondary-button" onclick="confirmRestartMatch()">
-          Restart Match
-        </button>
+        <button class="match-secondary-button" onclick="undoMatchTurn()">Undo Last Turn</button>
+        <button class="match-secondary-button" onclick="confirmRestartMatch()">Restart Match</button>
       </div>
     </div>
-  </section>
-
-  <section id="match-online" hidden>
-    <button class="back" onclick="showPage('match')">← Back</button>
-    <h2>Play Online</h2>
-    <p>Online matches are coming soon.</p>
-  </section>
-
-  <section id="match-dartbot" hidden>
-    <button class="back" onclick="showPage('match')">← Back</button>
-    <h2>Play Against Dartbot</h2>
-    <p>Play against the ThrowIt Dartbot.</p>
   </section>
 </div>
 
@@ -749,17 +918,12 @@ import {
   PoseLandmarker
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
 
-window.ThrowItPose = {
-  FilesetResolver,
-  PoseLandmarker
-};
-
+window.ThrowItPose = { FilesetResolver, PoseLandmarker };
 window.ThrowItPoseReady = Promise.resolve(true);
 
 console.log("MediaPipe loaded:", typeof FilesetResolver);
 
 const appScript = document.createElement("script");
-
 appScript.src = "./script.js";
 
 appScript.onload = () => {
@@ -767,22 +931,13 @@ appScript.onload = () => {
 
   const secondScript = document.createElement("script");
   secondScript.src = "./script2.js";
-
-  secondScript.onload = () => {
-    console.log("ThrowIt script 2 loaded.");
-  };
-
-  secondScript.onerror = () => {
-    console.error("Could not load script2.js.");
-  };
+  secondScript.onload = () => console.log("ThrowIt script 2 loaded.");
+  secondScript.onerror = () => console.error("Could not load script2.js.");
 
   document.body.appendChild(secondScript);
 };
 
-appScript.onerror = () => {
-  console.error("Could not load script.js.");
-};
-
+appScript.onerror = () => console.error("Could not load script.js.");
 document.body.appendChild(appScript);
 </script>
 </body>
