@@ -107,69 +107,6 @@ window.backToDartbotChoice = function() {
 // THROWIT CUSTOM POPUP
 // =====================================
 
-function createThrowItModal() {
-  if (document.getElementById("throwItModal")) return;
-
-  const style = document.createElement("style");
-  style.textContent = `
-    #throwItModal 
-      position:fixed;inset:0;z-index:99999;display:none;
-      align-items:center;justify-content:center;padding:20px;
-      background:rgba(0,0,0,.82)
-    }
-    #throwItModal.visible{display:flex}
-    .throwit-modal-box{
-      width:100%;max-width:380px;padding:25px;
-      border:2px solid #20d968;border-radius:18px;
-      background:#101b14;color:#f4fff8;text-align:center;
-      animation:throwItModalIn .18s ease-out
-    }
-    @keyframes throwItModalIn{
-      from{opacity:0;transform:scale(.94)}
-      to{opacity:1;transform:scale(1)}
-    }
-    .throwit-modal-box h2{margin:0 0 12px;color:#8cff65;font-size:25px}
-    .throwit-modal-box p{color:#b7c8bb;line-height:1.5;margin-bottom:20px}
-    .throwit-modal-buttons{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:15px}
-    .throwit-modal-buttons.two{grid-template-columns:1fr 1fr}
-    .throwit-modal-button{
-      padding:14px 8px;border:1px solid #20d968;border-radius:10px;
-      background:#07100b;color:white;font-size:16px;font-weight:bold;cursor:pointer
-    }
-    .throwit-modal-button.primary{background:#20d968;color:#07100b}
-    .throwit-modal-button.danger{border-color:#a34a4a;background:#251010;color:#ffbaba}
-    .throwit-modal-select{
-      width:100%;padding:14px;margin:5px 0 18px;border:1px solid #20d968;
-      border-radius:10px;background:#07100b;color:white;font-size:17px
-    }
-    .throwit-modal-label{display:block;margin-bottom:8px;color:white;text-align:left;font-weight:bold}
-    .throwit-modal-question{margin:12px 0;color:white;text-align:left;font-weight:bold}
-    .throwit-modal-choice{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin-bottom:15px}
-    .throwit-modal-choice button{
-      padding:13px;border:1px solid #20d968;border-radius:10px;
-      background:#07100b;color:white;font-weight:bold;cursor:pointer
-    }
-    .throwit-modal-choice button.selected{background:#20d968;color:#07100b}
-    .throwit-modal-error{min-height:20px;color:#ff8585;font-size:13px;margin-bottom:10px}
-    #throwItLiveAverages{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:15px 0}
-    .throwit-live-average{padding:15px 10px;border:1px solid #263a2d;border-radius:12px;background:#111b15;text-align:center}
-    .throwit-live-average.active{border-color:#20d968;box-shadow:0 0 12px #20d96820}
-    .throwit-live-average-name{display:block;margin-bottom:7px;color:#a7b5aa;font-size:13px;overflow-wrap:anywhere}
-    .throwit-live-average-value{display:block;color:#8cff65;font-size:25px;font-weight:bold}
-    .throwit-live-average-label{display:block;margin-top:4px;color:#9aa99e;font-size:11px;letter-spacing:1px}
-    @media(max-width:380px){
-      #throwItLiveAverages{gap:7px}
-      .throwit-live-average{padding:12px 5px}
-      .throwit-live-average-value{font-size:21px}
-    }
-  `;
-  document.head.appendChild(style);
-
-  const modal = document.createElement("div");
-  modal.id = "throwItModal";
-  modal.innerHTML = `<div class="throwit-modal-box"><div id="throwItModalContent"></div></div>`;
-  document.body.appendChild(modal);
-}
 
 function closeThrowItModal() {
   document.getElementById("throwItModal")?.classList.remove("visible");
