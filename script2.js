@@ -465,29 +465,20 @@ function showDartOnBoard(dart) {
    ========================================= */
 
 function watchMatchForDartbot() {
-  const info = document.getElementById("matchInfo");
-  if (!info) return;
-
-  const observer = new MutationObserver(() => {
+  setInterval(() => {
     if (!dartbotSettings) return;
+    if (dartbotRunning || dartbotTimer) return;
+    if (!isDartbotTurn()) return;
 
-    const currentInfo = info.textContent || "";
+    const entryArea = document.getElementById("matchEntryArea");
 
-    if (currentInfo !== dartbotLastMatchInfo) {
-      dartbotLastMatchInfo = currentInfo;
+    if (!entryArea || entryArea.hidden) return;
 
-      if (isDartbotTurn() && !dartbotRunning) {
-        scheduleDartbotTurn(1200);
-      }
-    }
-  });
-
-  observer.observe(info, {
-    childList: true,
-    characterData: true,
-    subtree: true
-  });
+    scheduleDartbotTurn(700);
+  }, 500);
 }
+
+watchMatchForDartbot();
 
 watchMatchForDartbot();
 
