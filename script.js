@@ -80,29 +80,6 @@ window.showPage = function(page) {
 // =====================================
 // DARTBOT SELECTION
 // =====================================
-
-function createDartbotSelection() {
-  const grid = document.getElementById("dartbotGrid");
-  if (!grid) return;
-
-  grid.innerHTML = "";
-
-  dartbots.forEach((bot, index) => {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "dartbot-tile";
-    button.innerHTML = `
-      <span class="bot-avatar">${bot.face}</span>
-      <span>
-        <span class="bot-name">${bot.name}</span>
-        <span class="bot-average">${bot.average} Average</span>
-      </span>
-    `;
-
-    button.onclick = () => chooseDartbot(index);
-    grid.appendChild(button);
-  });
-}
 function chooseDartbot(index) {
   selectedDartbot = dartbots[index];
   if (!selectedDartbot) return;
@@ -2249,7 +2226,6 @@ window.testPoseOnVideo = async function() {
 // STARTUP
 // =====================================
 
-createDartbotSelection();
 initializeThrowItWorker();
 
 
