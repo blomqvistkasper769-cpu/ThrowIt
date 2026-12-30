@@ -420,7 +420,7 @@
 
     .match-finish-box h2 { color: #20d968; }
 
-    /* DARTBOT DARTBOARD */
+    /* SHARED DARTBOARD */
 
     .dartbot-board-box {
       margin: 15px 0;
@@ -434,12 +434,20 @@
 
     .dartbot-board {
       display: block;
-      width: min(100%, 300px);
+      width: min(100%, 340px);
+      aspect-ratio: 1 / 1;
       margin: 10px auto;
     }
 
+    .dartbot-board svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+    }
+
     #dartbotArrow {
-      transition: transform .25s ease;
+      transition: opacity .2s ease;
     }
 
     #dartbotStatus {
@@ -803,30 +811,10 @@
 
     <div id="dartbotBoardBox" class="dartbot-board-box" hidden>
       <strong id="dartbotStatus">Dartbot is ready.</strong>
-      <svg class="dartbot-board" viewBox="0 0 300 300" role="img" aria-label="Dartboard showing the bot's dart">
-        <circle cx="150" cy="150" r="137" fill="#171717" stroke="#aaaaaa" stroke-width="2"/>
-        <circle cx="150" cy="150" r="125" fill="#174c32" stroke="#dddddd" stroke-width="2"/>
-        <circle cx="150" cy="150" r="111" fill="#111111" stroke="#dddddd" stroke-width="1"/>
-        <circle cx="150" cy="150" r="82" fill="#174c32" stroke="#dddddd" stroke-width="1"/>
-        <circle cx="150" cy="150" r="68" fill="#111111" stroke="#dddddd" stroke-width="1"/>
-        <circle cx="150" cy="150" r="12" fill="#20d968" stroke="#eeeeee" stroke-width="1"/>
-        <circle cx="150" cy="150" r="5" fill="#d93434"/>
-        <g stroke="#dddddd" stroke-width="1">
-          <line x1="150" y1="13" x2="150" y2="138"/>
-          <line x1="150" y1="162" x2="150" y2="287"/>
-          <line x1="13" y1="150" x2="138" y2="150"/>
-          <line x1="162" y1="150" x2="287" y2="150"/>
-          <line x1="53" y1="53" x2="141" y2="141"/>
-          <line x1="159" y1="159" x2="247" y2="247"/>
-          <line x1="247" y1="53" x2="159" y2="141"/>
-          <line x1="141" y1="159" x2="53" y2="247"/>
-        </g>
-        <g id="dartbotArrow">
-          <line x1="150" y1="150" x2="150" y2="55" stroke="#20d968" stroke-width="5" stroke-linecap="round"/>
-          <path d="M150 40 L140 60 L160 60 Z" fill="#20d968"/>
-          <circle cx="150" cy="150" r="5" fill="#ffffff"/>
-        </g>
-      </svg>
+
+      <!-- Shared unbranded ThrowIt dartboard -->
+      <div id="dartbotBoardMount" class="dartbot-board"></div>
+
       <p id="dartbotLastThrow">Waiting for Dartbot...</p>
     </div>
 
