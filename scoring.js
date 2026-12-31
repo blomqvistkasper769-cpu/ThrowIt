@@ -154,13 +154,26 @@ function scoringCreatePage() {
       color: #20d968;
     }
 
-    .ti-target-board {
-      width: min(100%, 340px);
-      display: block;
+    .ti-training-board-box {
+      width: min(100%, 380px);
       margin: 20px auto;
-      background: #080d09;
-      border-radius: 50%;
-      border: 5px solid #333;
+      padding: 12px;
+      box-sizing: border-box;
+      background: #101c14;
+      border: 1px solid #285337;
+      border-radius: 15px;
+      text-align: center;
+    }
+
+    .ti-training-board {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+    }
+
+    .ti-training-board svg {
+      display: block;
+      width: 100%;
+      height: 100%;
     }
 
     .ti-hit-buttons {
@@ -235,11 +248,14 @@ window.throwItScoringBack = function() {
   }
 };
 
+// ALL THREE GAMES ARE NOW UNDER SCORING
+
 window.throwItOpenScoring = function() {
   scoringCreatePage();
+
   scoringShow(`
     <h2 class="ti-score-title">Scoring</h2>
-    <p class="ti-score-subtitle">Choose your training mode.</p>
+    <p class="ti-score-subtitle">Choose your scoring training mode.</p>
 
     <div class="ti-score-card">
       <h3>99 Darts</h3>
@@ -249,18 +265,10 @@ window.throwItOpenScoring = function() {
         Open 99 Darts
       </button>
     </div>
-  `);
-};
-
-window.throwItOpenDoubles = function() {
-  scoringCreatePage();
-  scoringShow(`
-    <h2 class="ti-score-title">Doubles</h2>
-    <p class="ti-score-subtitle">Improve your accuracy on the main scoring numbers.</p>
 
     <div class="ti-score-card">
       <h3>20 Training</h3>
-      <p>Keep hitting the 20 sector. Any scoring hit counts.</p>
+      <p>Keep hitting the 20 sector. Any hit in the sector counts.</p>
       <button class="ti-score-button primary"
         onclick="throwItScoringLeaderboard('20')">
         Open 20 Training
@@ -269,10 +277,36 @@ window.throwItOpenDoubles = function() {
 
     <div class="ti-score-card">
       <h3>19 Training</h3>
-      <p>Keep hitting the 19 sector. Any scoring hit counts.</p>
+      <p>Keep hitting the 19 sector. Any hit in the sector counts.</p>
       <button class="ti-score-button primary"
         onclick="throwItScoringLeaderboard('19')">
         Open 19 Training
+      </button>
+    </div>
+  `);
+};
+
+// Doubles remains available as a separate category.
+// 20 and 19 Training are no longer located here.
+
+window.throwItOpenDoubles = function() {
+  scoringCreatePage();
+
+  scoringShow(`
+    <h2 class="ti-score-title">Doubles</h2>
+    <p class="ti-score-subtitle">
+      Doubles training will be added here separately.
+    </p>
+
+    <div class="ti-score-card">
+      <p>
+        20 Training and 19 Training are now located
+        in the Scoring category.
+      </p>
+
+      <button class="ti-score-button primary"
+        onclick="throwItOpenScoring()">
+        Open Scoring
       </button>
     </div>
   `);
@@ -303,7 +337,9 @@ window.throwItScoringLeaderboard = function(mode) {
     rows = results.map((result, index) => `
       <div class="ti-leader-row">
         <span>${index + 1}. ${scoringEscape(result.name)}</span>
-        <strong>${result.score}${mode === "99darts" ? " points" : " hits"}</strong>
+        <strong>
+          ${result.score}${mode === "99darts" ? " points" : " hits"}
+        </strong>
       </div>
     `).join("");
   }
@@ -318,12 +354,15 @@ window.throwItScoringLeaderboard = function(mode) {
     </div>
 
     <label for="tiScoringPlayerName">Player name</label>
+
     <input
       class="ti-score-input"
       id="tiScoringPlayerName"
       maxlength="20"
       placeholder="Enter your name"
-      value="${scoringEscapeAttribute(localStorage.getItem("throwItPlayerName") || "Player")}"
+      value="${scoringEscapeAttribute(
+        localStorage.getItem("throwItPlayerName") || "Player"
+      )}"
     >
 
     <button class="ti-score-button primary"
@@ -384,23 +423,29 @@ function scoringRender99() {
 
   const game = scoringGame;
   const dartsLeft = 99 - game.darts;
+
   const average = game.darts
     ? (game.score / game.darts) * 3
     : 0;
 
   scoringShow(`
     <h2 class="ti-score-title">99 Darts</h2>
-    <div class="ti-score-name">${scoringEscape(game.name)}</div>
+
+    <div class="ti-score-name">
+      ${scoringEscape(game.name)}
+    </div>
 
     <div class="ti-score-stats">
       <div class="ti-score-stat">
         <span>DARTS LEFT</span>
         <strong>${dartsLeft}</strong>
       </div>
+
       <div class="ti-score-stat">
         <span>CURRENT SCORE</span>
         <strong>${game.score}</strong>
       </div>
+
       <div class="ti-score-stat">
         <span>3-DART AVG</span>
         <strong>${average.toFixed(1)}</strong>
@@ -409,51 +454,96 @@ function scoringRender99() {
 
     <div class="ti-score-card">
       <p>Darts thrown: ${game.darts} / 99</p>
+
       <div class="ti-score-tabs">
-        <button class="${game.entryMode === "total" ? "active" : ""}"
-          onclick="throwItScoringSetMode('total')">Total Score</button>
-        <button class="${game.entryMode === "darts" ? "active" : ""}"
-          onclick="throwItScoringSetMode('darts')">Individual Darts</button>
+        <button
+          class="${game.entryMode === "total" ? "active" : ""}"
+          onclick="throwItScoringSetMode('total')">
+          Total Score
+        </button>
+
+        <button
+          class="${game.entryMode === "darts" ? "active" : ""}"
+          onclick="throwItScoringSetMode('darts')">
+          Individual Darts
+        </button>
       </div>
 
       ${game.entryMode === "total" ? `
-        <label for="tiVisitScore">Enter your visit score (0–180)</label>
-        <input class="ti-score-input" id="tiVisitScore"
-          type="number" min="0" max="180" placeholder="Visit score">
+        <label for="tiVisitScore">
+          Enter your visit score (0–180)
+        </label>
+
+        <input
+          class="ti-score-input"
+          id="tiVisitScore"
+          type="number"
+          min="0"
+          max="180"
+          placeholder="Visit score"
+        >
+
         <button class="ti-score-button primary"
-          onclick="throwItScoringSubmitVisit()">Submit Visit</button>
+          onclick="throwItScoringSubmitVisit()">
+          Submit Visit
+        </button>
       ` : `
         <p>Choose the multiplier, then the number for each dart.</p>
+
         <div class="ti-score-tabs">
-          <button class="${game.multiplier === 1 ? "active" : ""}"
-            onclick="throwItScoringMultiplier(1)">Single</button>
-          <button class="${game.multiplier === 2 ? "active" : ""}"
-            onclick="throwItScoringMultiplier(2)">Double</button>
-          <button class="${game.multiplier === 3 ? "active" : ""}"
-            onclick="throwItScoringMultiplier(3)">Triple</button>
+          <button
+            class="${game.multiplier === 1 ? "active" : ""}"
+            onclick="throwItScoringMultiplier(1)">
+            Single
+          </button>
+
+          <button
+            class="${game.multiplier === 2 ? "active" : ""}"
+            onclick="throwItScoringMultiplier(2)">
+            Double
+          </button>
+
+          <button
+            class="${game.multiplier === 3 ? "active" : ""}"
+            onclick="throwItScoringMultiplier(3)">
+            Triple
+          </button>
         </div>
+
         <div class="ti-dart-number-buttons">
           ${Array.from({length:20}, (_,i) => i + 1).map(number => `
-            <button onclick="throwItScoringAddDart(${number})">${number}</button>
+            <button onclick="throwItScoringAddDart(${number})">
+              ${number}
+            </button>
           `).join("")}
+
           <button onclick="throwItScoringAddDart(25)">Bull</button>
           <button onclick="throwItScoringAddDart(0)">Miss</button>
         </div>
-        <p id="tiPendingDarts">Darts in visit: ${game.pending.length} / 3</p>
+
+        <p id="tiPendingDarts">
+          Darts in visit: ${game.pending.length} / 3
+        </p>
+
         <button class="ti-score-button"
-          onclick="throwItScoringUndoDart()">Undo Last Dart</button>
+          onclick="throwItScoringUndoDart()">
+          Undo Last Dart
+        </button>
       `}
     </div>
 
     <p class="ti-score-message" id="tiScoringMessage"></p>
-    <button class="ti-score-button" onclick="throwItScoringLeaderboard('99darts')">
+
+    <button class="ti-score-button"
+      onclick="throwItScoringLeaderboard('99darts')">
       Leave Game
     </button>
   `);
-};
+}
 
 window.throwItScoringSetMode = function(mode) {
   if (!scoringGame || scoringGame.type !== "99darts") return;
+
   if (scoringGame.pending.length) {
     alert("Finish or undo the current visit first.");
     return;
@@ -465,6 +555,7 @@ window.throwItScoringSetMode = function(mode) {
 
 window.throwItScoringMultiplier = function(multiplier) {
   if (!scoringGame || scoringGame.type !== "99darts") return;
+
   scoringGame.multiplier = multiplier;
   scoringRender99();
 };
@@ -475,8 +566,13 @@ window.throwItScoringSubmitVisit = function() {
   const input = document.getElementById("tiVisitScore");
   const score = Number(input?.value);
 
-  if (!input || input.value.trim() === "" ||
-      !Number.isInteger(score) || score < 0 || score > 180) {
+  if (
+    !input ||
+    input.value.trim() === "" ||
+    !Number.isInteger(score) ||
+    score < 0 ||
+    score > 180
+  ) {
     alert("Enter a score between 0 and 180.");
     return;
   }
@@ -501,7 +597,8 @@ window.throwItScoringAddDart = function(number) {
 
   if (scoringGame.pending.length === 3) {
     scoringGame.score += scoringGame.pending.reduce(
-      (sum, dart) => sum + dart.score, 0
+      (sum, dart) => sum + dart.score,
+      0
     );
 
     scoringGame.darts += 3;
@@ -516,6 +613,7 @@ window.throwItScoringAddDart = function(number) {
 
 window.throwItScoringUndoDart = function() {
   if (!scoringGame || scoringGame.type !== "99darts") return;
+
   scoringGame.pending.pop();
   scoringRender99();
 };
@@ -530,23 +628,28 @@ function scoringCheck99Finished() {
 
     scoringShow(`
       <h2 class="ti-score-title">Game Complete!</h2>
+
       <div class="ti-score-card">
         <h3>${scoringEscape(game.name)}</h3>
+
         <div class="ti-score-stats">
           <div class="ti-score-stat">
             <span>TOTAL SCORE</span>
             <strong>${game.score}</strong>
           </div>
+
           <div class="ti-score-stat">
             <span>DARTS</span>
             <strong>99</strong>
           </div>
+
           <div class="ti-score-stat">
             <span>3-DART AVG</span>
             <strong>${((game.score / 99) * 3).toFixed(1)}</strong>
           </div>
         </div>
       </div>
+
       <button class="ti-score-button primary"
         onclick="throwItScoringLeaderboard('99darts')">
         View Leaderboard
@@ -574,6 +677,11 @@ function scoringSaveResult(mode, name, score) {
   scoringStore.set(key, results.slice(0, 5));
 }
 
+// =========================================
+// 20 AND 19 TRAINING
+// Uses the SAME dartboard renderer as Match.
+// =========================================
+
 function scoringRenderTraining() {
   if (!scoringGame || scoringGame.type !== "training") return;
 
@@ -582,24 +690,33 @@ function scoringRenderTraining() {
 
   scoringShow(`
     <h2 class="ti-score-title">${number} Training</h2>
-    <div class="ti-score-name">${scoringEscape(game.name)}</div>
+
+    <div class="ti-score-name">
+      ${scoringEscape(game.name)}
+    </div>
 
     <div class="ti-score-stats">
       <div class="ti-score-stat">
         <span>HITS</span>
         <strong>${game.hits}</strong>
       </div>
+
       <div class="ti-score-stat">
         <span>TARGET</span>
         <strong>${number}</strong>
       </div>
+
       <div class="ti-score-stat">
         <span>STATUS</span>
         <strong>GO</strong>
       </div>
     </div>
 
-    ${scoringCreateSectorSVG(number)}
+    <div class="ti-training-board-box">
+      <div id="tiTrainingBoardMount"
+        class="ti-training-board">
+      </div>
+    </div>
 
     <p class="ti-score-subtitle" style="text-align:center">
       Hit anywhere inside the ${number} sector to continue.
@@ -607,40 +724,87 @@ function scoringRenderTraining() {
 
     <div class="ti-hit-buttons">
       <button class="ti-score-button primary"
-        onclick="throwItScoringHit()">HIT</button>
+        onclick="throwItScoringHit()">
+        HIT
+      </button>
+
       <button class="ti-score-button"
-        onclick="throwItScoringMiss()">MISS</button>
+        onclick="throwItScoringMiss()">
+        MISS
+      </button>
     </div>
   `);
-};
 
-function scoringCreateSectorSVG(number) {
-  return `
-    <svg class="ti-target-board" viewBox="0 0 320 320"
-      role="img" aria-label="Zoomed dartboard sector ${number}">
-      <circle cx="160" cy="160" r="151" fill="#171717"/>
-      <circle cx="160" cy="160" r="137" fill="#eee"/>
-      <path d="M160 160 L117 29 A138 138 0 0 1 203 29 Z"
-        fill="#171717" stroke="#aaa" stroke-width="2"/>
-      <path d="M160 160 L117 29 A138 138 0 0 1 203 29 Z"
-        fill="#20d968" opacity=".8"/>
-      <path d="M160 160 L136 89 A75 75 0 0 1 184 89 Z"
-        fill="#171717" stroke="#aaa" stroke-width="2"/>
-      <path d="M160 160 L136 89 A75 75 0 0 1 184 89 Z"
-        fill="#eee"/>
-      <path d="M160 160 L117 29 A138 138 0 0 1 203 29"
-        fill="none" stroke="#aaa" stroke-width="2"/>
-      <path d="M160 160 L136 89 A75 75 0 0 1 184 89"
-        fill="none" stroke="#aaa" stroke-width="2"/>
-      <path d="M160 160 L117 29" stroke="#aaa" stroke-width="2"/>
-      <path d="M160 160 L203 29" stroke="#aaa" stroke-width="2"/>
-      <text x="160" y="20" text-anchor="middle"
-        fill="white" font-size="18" font-weight="bold">${number}</text>
-      <text x="160" y="175" text-anchor="middle"
-        fill="#20d968" font-size="23" font-weight="bold">TARGET</text>
-      <circle cx="160" cy="160" r="5" fill="#20d968"/>
-    </svg>
+  // Use the exact same board function as Match / Dartbot.
+  const mount = document.getElementById("tiTrainingBoardMount");
+
+  if (
+    typeof window.createThrowItDartboard === "function" &&
+    mount
+  ) {
+    window.createThrowItDartboard("tiTrainingBoardMount");
+    scoringHighlightTrainingSector(number);
+  } else if (mount) {
+    mount.innerHTML = `
+      <p>The shared dartboard could not be loaded.
+      Please reload the app.</p>
+    `;
+  }
+}
+
+function scoringHighlightTrainingSector(number) {
+  const mount = document.getElementById("tiTrainingBoardMount");
+  const svg = mount?.querySelector("svg");
+
+  if (!svg) return;
+
+  const order = [
+    20, 1, 18, 4, 13, 6, 10, 15, 2, 17,
+    3, 19, 7, 16, 8, 11, 14, 9, 12, 5
+  ];
+
+  const index = order.indexOf(number);
+  if (index < 0) return;
+
+  const center = -90 + index * 18;
+  const start = center - 9;
+  const end = center + 9;
+
+  const point = (radius, angle) => {
+    const radians = angle * Math.PI / 180;
+
+    return {
+      x: 150 + radius * Math.cos(radians),
+      y: 150 + radius * Math.sin(radians)
+    };
+  };
+
+  const a = point(130, start);
+  const b = point(130, end);
+  const c = point(15, end);
+  const d = point(15, start);
+
+  const path = `
+    M ${a.x} ${a.y}
+    A 130 130 0 0 1 ${b.x} ${b.y}
+    L ${c.x} ${c.y}
+    A 15 15 0 0 0 ${d.x} ${d.y}
+    Z
   `;
+
+  svg.insertAdjacentHTML(
+    "beforeend",
+    `
+      <path
+        d="${path}"
+        fill="#20d968"
+        fill-opacity=".28"
+        stroke="#20d968"
+        stroke-width="2.5"
+        pointer-events="none"
+      />
+    `
+  );
 }
 
 window.throwItScoringHit = function() {
@@ -661,22 +825,8 @@ window.throwItScoringMiss = function() {
   throwItScoringLeaderboard(game.mode);
 };
 
-document.addEventListener("DOMContentLoaded", () => {
-  scoringCreatePage();
+// This file loads dynamically, after DOMContentLoaded.
+// Therefore initialize directly.
+scoringCreatePage();
 
-  const buttons = document.querySelectorAll("#exercises .practice-row");
-
-  buttons.forEach(button => {
-    const label = button.textContent.trim().toLowerCase();
-
-    if (label === "scoring") {
-      button.onclick = window.throwItOpenScoring;
-    }
-
-    if (label === "doubles") {
-      button.onclick = window.throwItOpenDoubles;
-    }
-  });
-
-  console.log("ThrowIt Scoring & Doubles ready.");
-});
+console.log("ThrowIt Scoring & Doubles ready.");
