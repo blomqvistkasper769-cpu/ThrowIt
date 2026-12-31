@@ -457,6 +457,17 @@
       font-weight: bold;
     }
 
+    /* RANDOM CHECKOUTS PAGE */
+
+    #random-checkouts {
+      color: white;
+    }
+
+    #throwItCheckoutRoot {
+      width: 100%;
+      margin-top: 20px;
+    }
+
     @media (max-width: 380px) {
       .match-player-card { padding: 10px 5px; }
       .match-remaining { font-size: 32px; }
@@ -585,10 +596,18 @@
       <button class="practice-row" type="button">Around the Clock - Doubles</button>
       <button class="practice-row" type="button">Around the Clock - Trebles</button>
 
-      <button class="practice-row" type="button" onclick="throwItCheckoutStart()">
+      <button class="practice-row" type="button" onclick="openRandomCheckouts()">
         Random Checkouts
       </button>
     </div>
+  </section>
+
+  <!-- RANDOM CHECKOUTS IS NOW ITS OWN PAGE -->
+  <section id="random-checkouts" hidden>
+    <button class="back" onclick="showPage('exercises')">← Back</button>
+    <h2>Random Checkouts</h2>
+    <p>Practise finishing random checkout targets in three visits.</p>
+    <div id="throwItCheckoutRoot"></div>
   </section>
 
   <section id="match" hidden>
@@ -900,6 +919,32 @@
   </section>
 </div>
 
+<script>
+function openRandomCheckouts() {
+  showPage("random-checkouts");
+
+  if (typeof window.throwItCheckoutStart === "function") {
+    window.throwItCheckoutStart();
+  } else {
+    const root = document.getElementById("throwItCheckoutRoot");
+
+    if (root) {
+      root.innerHTML =
+        "<p style='color:#20d968'>Loading Random Checkouts...</p>";
+    }
+
+    setTimeout(() => {
+      if (typeof window.throwItCheckoutStart === "function") {
+        window.throwItCheckoutStart();
+      } else if (root) {
+        root.innerHTML =
+          "<p style='color:#ff7777'>Could not load checkout.js. Please check the file.</p>";
+      }
+    }, 500);
+  }
+}
+</script>
+
 <script type="module">
 import {
   FilesetResolver,
@@ -929,7 +974,6 @@ appScript.onload = () => {
     scoringScript.onload = () => {
       console.log("ThrowIt Scoring loaded.");
 
-      // LOAD CHECKOUT TRAINING AFTER SCORING
       const checkoutScript = document.createElement("script");
       checkoutScript.src = "./checkout.js";
 
