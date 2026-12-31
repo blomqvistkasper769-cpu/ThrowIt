@@ -39,6 +39,7 @@ window.showPage = function(page) {
     "professional",
     "saves",
     "exercises",
+    "random-checkouts",
     "match",
     "match-friend",
     "match-online",
