@@ -35,6 +35,8 @@ let throwItAverageAI = 0;
 window.showPage = function(page) {
   const pages = [
     "home",
+    "login",
+    "profile",
     "record",
     "professional",
     "saves",
