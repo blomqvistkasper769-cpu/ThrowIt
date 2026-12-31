@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -18,17 +17,9 @@
       gap: 12px;
     }
 
-    .throwit-brand {
-      min-width: 0;
-    }
-
-    .throwit-brand h1 {
-      margin-bottom: 5px;
-    }
-
-    .throwit-brand p {
-      margin-top: 0;
-    }
+    .throwit-brand { min-width: 0; }
+    .throwit-brand h1 { margin-bottom: 5px; }
+    .throwit-brand p { margin-top: 0; }
 
     .header-actions {
       display: flex;
@@ -48,9 +39,7 @@
       cursor: pointer;
     }
 
-    .small-login-button:active {
-      background: #173b25;
-    }
+    .small-login-button:active { background: #173b25; }
 
     .profile-button {
       width: 34px;
@@ -151,9 +140,7 @@
       background: #07100b;
     }
 
-    .profile-information p {
-      margin: 7px 0;
-    }
+    .profile-information p { margin: 7px 0; }
 
     .practice-list, .match-list {
       display: flex;
@@ -288,9 +275,7 @@
       margin-top: 4px;
     }
 
-    .dartbot-settings {
-      margin-top: 22px;
-    }
+    .dartbot-settings { margin-top: 22px; }
 
     .bullup-box {
       padding: 18px;
@@ -588,10 +573,7 @@
       overflow: visible;
     }
 
-    #dartbotArrow {
-      transition: opacity .2s ease;
-    }
-
+    #dartbotArrow { transition: opacity .2s ease; }
     #dartbotStatus {
       color: #20d968;
       min-height: 20px;
@@ -600,10 +582,7 @@
     }
 
     /* RANDOM CHECKOUTS PAGE */
-    #random-checkouts {
-      color: white;
-    }
-
+    #random-checkouts { color: white; }
     #throwItCheckoutRoot {
       width: 100%;
       margin-top: 20px;
@@ -674,23 +653,26 @@
 
     <div class="account-page">
       <h2>Welcome to ThrowIt</h2>
-      <p>Log in to your player profile.</p>
+      <p>Log in or create your player account.</p>
 
       <label for="loginName">Player name</label>
-      <input id="loginName" type="text" maxlength="30" placeholder="Enter your name">
+      <input id="loginName" type="text" maxlength="30" placeholder="Enter your player name">
 
       <label for="loginEmail">Email</label>
-      <input id="loginEmail" type="email" placeholder="Enter your email">
+      <input id="loginEmail" type="email" autocomplete="email" placeholder="Enter your email">
+
+      <label for="loginPassword">Password</label>
+      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="Enter your password">
 
       <button class="account-main-button" onclick="throwItLogin()">
-        Continue
+        Log In
       </button>
 
-      <p id="loginMessage" class="account-message"></p>
+      <button class="account-secondary-button" onclick="throwItRegister()">
+        Create Account
+      </button>
 
-      <p style="font-size:12px;color:#b7c8bb;">
-        This is a local prototype profile. It does not create an online account yet.
-      </p>
+      <p id="loginMessage" class="account-message" aria-live="polite"></p>
     </div>
   </section>
 
@@ -712,14 +694,14 @@
       </div>
 
       <button class="account-main-button" onclick="showPage('login')">
-        Log In / Change Player
+        Log In / Change Account
       </button>
 
       <button class="account-secondary-button" onclick="throwItLogout()">
         Log Out
       </button>
 
-      <p id="profileMessage" class="account-message"></p>
+      <p id="profileMessage" class="account-message" aria-live="polite"></p>
     </div>
   </section>
 
@@ -1129,85 +1111,6 @@
 </div>
 
 <script>
-/* SIMPLE LOCAL THROWIT PROFILE */
-
-function throwItUpdateProfile() {
-  let profile = null;
-
-  try {
-    profile = JSON.parse(localStorage.getItem("throwItProfile"));
-  } catch (error) {
-    profile = null;
-  }
-
-  const nameElement = document.getElementById("profilePlayerName");
-  const emailElement = document.getElementById("profilePlayerEmail");
-  const statusElement = document.getElementById("profileAccountStatus");
-
-  if (!nameElement || !emailElement || !statusElement) return;
-
-  if (profile && profile.name) {
-    nameElement.textContent = profile.name;
-    emailElement.textContent = profile.email || "No email added";
-    statusElement.textContent = "Local profile";
-  } else {
-    nameElement.textContent = "Guest Player";
-    emailElement.textContent = "Not logged in";
-    statusElement.textContent = "Guest";
-  }
-}
-
-function throwItLogin() {
-  const nameInput = document.getElementById("loginName");
-  const emailInput = document.getElementById("loginEmail");
-  const message = document.getElementById("loginMessage");
-
-  const name = nameInput.value.trim();
-  const email = emailInput.value.trim();
-
-  if (!name) {
-    message.textContent = "Please enter your player name.";
-    return;
-  }
-
-  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    message.textContent = "Please enter a valid email address.";
-    return;
-  }
-
-  const profile = {
-    name: name,
-    email: email
-  };
-
-  try {
-    localStorage.setItem("throwItProfile", JSON.stringify(profile));
-  } catch (error) {
-    message.textContent = "Could not save your profile on this device.";
-    return;
-  }
-
-  throwItUpdateProfile();
-  showPage("profile");
-}
-
-function throwItLogout() {
-  try {
-    localStorage.removeItem("throwItProfile");
-  } catch (error) {
-    console.error("Could not remove local profile.", error);
-  }
-
-  throwItUpdateProfile();
-
-  const message = document.getElementById("profileMessage");
-  if (message) {
-    message.textContent = "You are now logged out.";
-  }
-}
-
-document.addEventListener("DOMContentLoaded", throwItUpdateProfile);
-
 /* RANDOM CHECKOUTS */
 
 function openRandomCheckouts() {
@@ -1241,59 +1144,63 @@ import {
   PoseLandmarker
 } from "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm";
 
+import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+/* SUPABASE CONNECTION */
+
+window.throwItSupabase = createClient(
+  "https://uestbzgnzwndoymadski.supabase.co",
+  "sb_publishable_oKpP4AmL_92UxSBtlMQVBw_K7nd_PRB"
+);
+
 window.ThrowItPose = { FilesetResolver, PoseLandmarker };
 window.ThrowItPoseReady = Promise.resolve(true);
 
 console.log("MediaPipe loaded:", typeof FilesetResolver);
+console.log("ThrowIt Supabase client initialized.");
 
-const appScript = document.createElement("script");
-appScript.src = "./script.js";
+/* LOAD APP FILES IN ORDER */
 
-appScript.onload = () => {
-  console.log("ThrowIt app script loaded.");
+function loadScript(src) {
+  return new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = src;
 
-  const secondScript = document.createElement("script");
-  secondScript.src = "./script2.js";
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Could not load " + src));
 
-  secondScript.onload = () => {
+    document.body.appendChild(script);
+  });
+}
+
+async function startThrowIt() {
+  try {
+    await loadScript("./script.js");
+    console.log("ThrowIt app script loaded.");
+
+    await loadScript("./script2.js");
     console.log("ThrowIt script 2 loaded.");
 
-    const scoringScript = document.createElement("script");
-    scoringScript.src = "./scoring.js";
+    await loadScript("./scoring.js");
+    console.log("ThrowIt Scoring loaded.");
 
-    scoringScript.onload = () => {
-      console.log("ThrowIt Scoring loaded.");
+    await loadScript("./checkout.js");
+    console.log("ThrowIt Checkout loaded.");
 
-      const checkoutScript = document.createElement("script");
-      checkoutScript.src = "./checkout.js";
+    await loadScript("./auth.js");
+    console.log("ThrowIt Account System loaded.");
 
-      checkoutScript.onload = () => {
-        console.log("ThrowIt Checkout loaded.");
-      };
+    if (typeof window.throwItAuthInit === "function") {
+      await window.throwItAuthInit();
+    } else {
+      console.error("throwItAuthInit was not found in auth.js.");
+    }
+  } catch (error) {
+    console.error("ThrowIt loading error:", error);
+  }
+}
 
-      checkoutScript.onerror = () => {
-        console.error("Could not load checkout.js.");
-      };
-
-      document.body.appendChild(checkoutScript);
-    };
-
-    scoringScript.onerror = () => {
-      console.error("Could not load scoring.js.");
-    };
-
-    document.body.appendChild(scoringScript);
-  };
-
-  secondScript.onerror = () => {
-    console.error("Could not load script2.js.");
-  };
-
-  document.body.appendChild(secondScript);
-};
-
-appScript.onerror = () => console.error("Could not load script.js.");
-document.body.appendChild(appScript);
+startThrowIt();
 </script>
 </body>
 </html>
