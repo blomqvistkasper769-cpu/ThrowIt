@@ -37,6 +37,18 @@ function scoringCreatePage() {
 
   const style = document.createElement("style");
   style.textContent = `
+    /* BACK BUTTONS THROUGHOUT THROWIT */
+    button.back,
+    .back {
+      background: #102719 !important;
+      color: #ffffff !important;
+      border: 1px solid #20d968 !important;
+      border-radius: 10px !important;
+      padding: 11px 18px !important;
+      font-weight: 700 !important;
+      cursor: pointer;
+    }
+
     #throwItScoringPage {
       color: white;
       padding-bottom: 35px;
@@ -221,6 +233,85 @@ function scoringCreatePage() {
       font-weight: bold;
       margin: 10px 0;
     }
+
+    /* DOUBLES TRAINING */
+
+    .ti-doubles-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 9px;
+      margin: 16px 0;
+    }
+
+    .ti-double-choice {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #101c14;
+      border: 1px solid #245c38;
+      border-radius: 10px;
+      padding: 13px;
+      font-weight: 700;
+    }
+
+    .ti-double-choice input {
+      width: 23px;
+      height: 23px;
+      accent-color: #20d968;
+      cursor: pointer;
+    }
+
+    .ti-double-current {
+      text-align: center;
+      background: #101c14;
+      border: 1px solid #20d968;
+      border-radius: 15px;
+      padding: 22px 12px;
+      margin: 18px 0;
+    }
+
+    .ti-double-current h2 {
+      font-size: 42px;
+      color: #20d968;
+      margin: 8px 0;
+    }
+
+    .ti-double-progress {
+      height: 10px;
+      background: #26352a;
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 14px 0;
+    }
+
+    .ti-double-progress-fill {
+      height: 100%;
+      background: #20d968;
+      transition: width .2s;
+    }
+
+    .ti-double-result {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 13px 4px;
+      border-bottom: 1px solid #294331;
+    }
+
+    .ti-double-result strong {
+      color: #20d968;
+    }
+
+    @media (max-width: 380px) {
+      .ti-doubles-grid {
+        gap: 6px;
+      }
+
+      .ti-double-choice {
+        padding: 10px;
+      }
+    }
   `;
 
   document.head.appendChild(style);
@@ -239,7 +330,6 @@ function scoringShow(content) {
   }
 
   page.hidden = false;
-
   document.getElementById("throwItScoringContent").innerHTML = content;
 }
 
@@ -254,7 +344,9 @@ window.throwItScoringBack = function() {
   }
 };
 
-// ALL THREE GAMES ARE NOW UNDER SCORING
+// =========================================
+// SCORING CATEGORY
+// =========================================
 
 window.throwItOpenScoring = function() {
   scoringCreatePage();
@@ -292,31 +384,303 @@ window.throwItOpenScoring = function() {
   `);
 };
 
-// Doubles remains available as a separate category.
-// 20 and 19 Training are no longer located here.
+// =========================================
+// DOUBLES CATEGORY
+// =========================================
 
 window.throwItOpenDoubles = function() {
   scoringCreatePage();
+  scoringGame = null;
+
+  const doubleChoices = Array.from({ length: 20 }, (_, index) => {
+    const number = index + 1;
+
+    return `
+      <label class="ti-double-choice">
+        <span>D${number}</span>
+        <input
+          type="checkbox"
+          class="ti-double-checkbox"
+          value="${number}"
+          checked
+        >
+      </label>
+    `;
+  }).join("");
 
   scoringShow(`
-    <h2 class="ti-score-title">Doubles</h2>
+    <h2 class="ti-score-title">Doubles Training</h2>
+
     <p class="ti-score-subtitle">
-      Doubles training will be added here separately.
+      Select the doubles you want to practise.
+      Each selected double gets 15 darts.
     </p>
 
-    <div class="ti-score-card">
-      <p>
-        20 Training and 19 Training are now located
-        in the Scoring category.
-      </p>
+    <button class="ti-score-button primary"
+      onclick="throwItDoublesStart()">
+      GAME ON
+    </button>
 
-      <button class="ti-score-button primary"
-        onclick="throwItOpenScoring()">
-        Open Scoring
+    <div class="ti-score-card">
+      <h3>Select Doubles</h3>
+      <p>Choose the doubles you want to include.</p>
+
+      <div class="ti-doubles-grid">
+        ${doubleChoices}
+      </div>
+
+      <button class="ti-score-button"
+        onclick="throwItDoublesSelectAll(true)">
+        Select All
+      </button>
+
+      <button class="ti-score-button"
+        onclick="throwItDoublesSelectAll(false)">
+        Clear All
       </button>
     </div>
+
+    <button class="ti-score-button primary"
+      onclick="throwItDoublesStart()">
+      GAME ON
+    </button>
   `);
 };
+
+window.throwItDoublesSelectAll = function(selected) {
+  document.querySelectorAll(".ti-double-checkbox").forEach(input => {
+    input.checked = selected;
+  });
+};
+
+window.throwItDoublesStart = function() {
+  const selected = Array.from(
+    document.querySelectorAll(".ti-double-checkbox:checked")
+  )
+    .map(input => Number(input.value))
+    .sort((a, b) => a - b);
+
+  if (!selected.length) {
+    alert("Please select at least one double.");
+    return;
+  }
+
+  scoringGame = {
+    type: "doubles",
+    selected,
+    currentIndex: 0,
+    dartsOnDouble: 0,
+    totalDarts: 0,
+    totalHits: 0,
+    results: selected.map(number => ({
+      number,
+      darts: 0,
+      hits: 0
+    }))
+  };
+
+  scoringRenderDoubles();
+};
+
+function scoringRenderDoubles() {
+  if (!scoringGame || scoringGame.type !== "doubles") return;
+
+  const game = scoringGame;
+  const result = game.results[game.currentIndex];
+
+  if (!result) {
+    scoringFinishDoubles();
+    return;
+  }
+
+  const dartsLeft = 15 - game.dartsOnDouble;
+  const progress = (game.dartsOnDouble / 15) * 100;
+
+  scoringShow(`
+    <h2 class="ti-score-title">Doubles Training</h2>
+
+    <div class="ti-double-current">
+      <p class="ti-score-subtitle">CURRENT TARGET</p>
+      <h2>D${result.number}</h2>
+      <p>Double ${result.number}</p>
+    </div>
+
+    <div class="ti-score-stats">
+      <div class="ti-score-stat">
+        <span>TOTAL HITS</span>
+        <strong>${game.totalHits}</strong>
+      </div>
+
+      <div class="ti-score-stat">
+        <span>TOTAL DARTS</span>
+        <strong>${game.totalDarts}</strong>
+      </div>
+
+      <div class="ti-score-stat">
+        <span>DOUBLE HITS</span>
+        <strong>${result.hits}</strong>
+      </div>
+    </div>
+
+    <div class="ti-score-card">
+      <h3>Current Double</h3>
+
+      <p>
+        Darts thrown:
+        <strong>${game.dartsOnDouble} / 15</strong>
+      </p>
+
+      <div class="ti-double-progress">
+        <div class="ti-double-progress-fill"
+          style="width:${progress}%">
+        </div>
+      </div>
+
+      <p>
+        Darts remaining on this double:
+        <strong>${dartsLeft}</strong>
+      </p>
+
+      <p>
+        Double ${result.number}:
+        <strong>${result.hits} hits</strong>
+      </p>
+    </div>
+
+    <div class="ti-hit-buttons">
+      <button class="ti-score-button primary"
+        onclick="throwItDoublesHit()">
+        HIT
+      </button>
+
+      <button class="ti-score-button"
+        onclick="throwItDoublesMiss()">
+        MISS
+      </button>
+    </div>
+
+    <p class="ti-score-message">
+      Double ${game.currentIndex + 1} of ${game.selected.length}
+    </p>
+
+    <button class="ti-score-button"
+      onclick="throwItDoublesLeave()">
+      Leave Training
+    </button>
+  `);
+}
+
+function scoringRegisterDoubleDart(hit) {
+  if (!scoringGame || scoringGame.type !== "doubles") return;
+
+  const game = scoringGame;
+  const result = game.results[game.currentIndex];
+
+  if (!result || game.dartsOnDouble >= 15) return;
+
+  game.dartsOnDouble++;
+  game.totalDarts++;
+  result.darts++;
+
+  if (hit) {
+    game.totalHits++;
+    result.hits++;
+  }
+
+  if (game.dartsOnDouble >= 15) {
+    game.currentIndex++;
+    game.dartsOnDouble = 0;
+
+    if (game.currentIndex >= game.selected.length) {
+      scoringFinishDoubles();
+      return;
+    }
+  }
+
+  scoringRenderDoubles();
+}
+
+window.throwItDoublesHit = function() {
+  scoringRegisterDoubleDart(true);
+};
+
+window.throwItDoublesMiss = function() {
+  scoringRegisterDoubleDart(false);
+};
+
+window.throwItDoublesLeave = function() {
+  if (!scoringGame || scoringGame.type !== "doubles") return;
+
+  if (!confirm("Are you sure you want to leave this training session?")) {
+    return;
+  }
+
+  scoringGame = null;
+  window.throwItOpenDoubles();
+};
+
+function scoringFinishDoubles() {
+  if (!scoringGame || scoringGame.type !== "doubles") return;
+
+  const game = scoringGame;
+  const percentage = game.totalDarts
+    ? ((game.totalHits / game.totalDarts) * 100).toFixed(1)
+    : "0.0";
+
+  const rows = game.results.map(result => `
+    <div class="ti-double-result">
+      <span>D${result.number}</span>
+      <strong>${result.hits} / 15 hits</strong>
+    </div>
+  `).join("");
+
+  scoringShow(`
+    <h2 class="ti-score-title">Training Complete!</h2>
+    <p class="ti-score-subtitle">Your doubles training results.</p>
+
+    <div class="ti-score-card">
+      <h3>Overall Statistics</h3>
+
+      <div class="ti-score-stats">
+        <div class="ti-score-stat">
+          <span>TOTAL HITS</span>
+          <strong>${game.totalHits}</strong>
+        </div>
+
+        <div class="ti-score-stat">
+          <span>TOTAL DARTS</span>
+          <strong>${game.totalDarts}</strong>
+        </div>
+
+        <div class="ti-score-stat">
+          <span>HIT RATE</span>
+          <strong>${percentage}%</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="ti-score-card">
+      <h3>Results Per Double</h3>
+      ${rows}
+    </div>
+
+    <button class="ti-score-button primary"
+      onclick="throwItOpenDoubles()">
+      Train Again
+    </button>
+
+    <button class="ti-score-button"
+      onclick="throwItScoringBack()">
+      Back to Practice
+    </button>
+  `);
+
+  scoringGame = null;
+}
+
+// =========================================
+// SCORING LEADERBOARDS
+// =========================================
 
 function scoringGetTitle(mode) {
   if (mode === "99darts") return "99 Darts";
@@ -741,7 +1105,6 @@ function scoringRenderTraining() {
     </div>
   `);
 
-  // Use the exact same board function as Match / Dartbot.
   const mount = document.getElementById("tiTrainingBoardMount");
 
   if (
@@ -831,8 +1194,10 @@ window.throwItScoringMiss = function() {
   throwItScoringLeaderboard(game.mode);
 };
 
-// This file loads dynamically, after DOMContentLoaded.
-// Therefore initialize directly.
+// =========================================
+// INITIALIZE
+// =========================================
+
 scoringCreatePage();
 
 console.log("ThrowIt Scoring & Doubles ready.");
