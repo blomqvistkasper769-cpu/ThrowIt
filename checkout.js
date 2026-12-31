@@ -839,7 +839,9 @@ console.log("THROWIT CHECKOUT + BULL LOADED");
     bullMenuButton.style.cursor = "pointer";
     bullMenuButton.addEventListener("click", openBullPractice);
 
-    exercises.appendChild(bullMenuButton);
+    bullMenuButton.style.marginTop = "12px";
+bullMenuButton.style.marginBottom = "12px";
+exercises.appendChild(bullMenuButton);
 
     bullPanel = document.createElement("div");
     bullPanel.id = "throwItBullPanel";
