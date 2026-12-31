@@ -227,11 +227,17 @@ function scoringCreatePage() {
 }
 
 function scoringShow(content) {
-  document.querySelectorAll("body > section").forEach(section => {
+  document.querySelectorAll("section").forEach(section => {
     section.hidden = true;
   });
 
   const page = document.getElementById("throwItScoringPage");
+
+  if (!page) {
+    console.error("Scoring page not found.");
+    return;
+  }
+
   page.hidden = false;
 
   document.getElementById("throwItScoringContent").innerHTML = content;
