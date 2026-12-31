@@ -1,6 +1,6 @@
 
 /* =========================================
-   THROWIT - SCORING & DOUBLES
+   THROWIT - SCORING, DOUBLES & AROUND THE CLOCK
    ========================================= */
 
 console.log("THROWIT SCORING LOADED");
@@ -301,6 +301,68 @@ function scoringCreatePage() {
 
     .ti-double-result strong {
       color: #20d968;
+    }
+
+    /* AROUND THE CLOCK */
+
+    .ti-clock-target {
+      text-align: center;
+      background: #101c14;
+      border: 2px solid #20d968;
+      border-radius: 16px;
+      padding: 22px 12px;
+      margin: 18px 0;
+    }
+
+    .ti-clock-target-label {
+      color: #aaa;
+      font-size: 12px;
+      letter-spacing: 2px;
+      font-weight: bold;
+    }
+
+    .ti-clock-target-number {
+      font-size: 64px;
+      color: #20d968;
+      font-weight: 900;
+      margin: 8px 0;
+      line-height: 1.1;
+    }
+
+    .ti-clock-progress {
+      height: 11px;
+      background: #26352a;
+      border-radius: 10px;
+      overflow: hidden;
+      margin: 14px 0;
+    }
+
+    .ti-clock-progress-fill {
+      height: 100%;
+      background: #20d968;
+      transition: width .2s;
+    }
+
+    .ti-clock-result {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 4px;
+      border-bottom: 1px solid #294331;
+    }
+
+    .ti-clock-result strong {
+      color: #20d968;
+    }
+
+    .ti-clock-complete {
+      text-align: center;
+      padding: 20px 5px;
+    }
+
+    .ti-clock-complete h2 {
+      color: #20d968;
+      font-size: 30px;
     }
 
     @media (max-width: 380px) {
@@ -667,6 +729,320 @@ function scoringFinishDoubles() {
     <button class="ti-score-button primary"
       onclick="throwItOpenDoubles()">
       Train Again
+    </button>
+
+    <button class="ti-score-button"
+      onclick="throwItScoringBack()">
+      Back to Practice
+    </button>
+  `);
+
+  scoringGame = null;
+}
+
+// =========================================
+// AROUND THE CLOCK - SINGLES, DOUBLES, TREBLES
+// =========================================
+
+const scoringClockModes = {
+  singles: {
+    title: "Around the Clock - Singles",
+    prefix: "",
+    description: "Hit each single number from 1 to 20."
+  },
+
+  doubles: {
+    title: "Around the Clock - Doubles",
+    prefix: "D",
+    description: "Hit each double from D1 to D20."
+  },
+
+  trebles: {
+    title: "Around the Clock - Trebles",
+    prefix: "T",
+    description: "Hit each treble from T1 to T20."
+  }
+};
+
+window.throwItOpenAroundClock = function(mode) {
+  if (!scoringClockModes[mode]) {
+    console.error("Unknown Around the Clock mode:", mode);
+    return;
+  }
+
+  scoringCreatePage();
+  scoringGame = null;
+
+  const settings = scoringClockModes[mode];
+
+  scoringShow(`
+    <h2 class="ti-score-title">${settings.title}</h2>
+
+    <p class="ti-score-subtitle">
+      ${settings.description}
+    </p>
+
+    <div class="ti-score-card">
+      <h3>How to play</h3>
+      <p>Start at 1 and work your way up to 20.</p>
+      <p>Press HIT when you hit the correct target.</p>
+      <p>Press MISS when you miss. You will stay on the same target.</p>
+      <p>Complete all 20 targets to finish the game.</p>
+    </div>
+
+    <button class="ti-score-button primary"
+      onclick="throwItAroundClockStart('${mode}')">
+      GAME ON
+    </button>
+
+    <button class="ti-score-button"
+      onclick="throwItScoringBack()">
+      Back to Practice
+    </button>
+  `);
+};
+
+window.throwItAroundClockStart = function(mode) {
+  if (!scoringClockModes[mode]) return;
+
+  scoringGame = {
+    type: "aroundClock",
+    mode,
+    currentIndex: 0,
+    totalDarts: 0,
+    totalHits: 0,
+    results: Array.from({ length: 20 }, (_, index) => ({
+      number: index + 1,
+      darts: 0,
+      hits: 0
+    }))
+  };
+
+  scoringRenderAroundClock();
+};
+
+function scoringClockTargetLabel(mode, number) {
+  const prefix = scoringClockModes[mode].prefix;
+  return prefix + number;
+}
+
+function scoringRenderAroundClock() {
+  if (!scoringGame || scoringGame.type !== "aroundClock") return;
+
+  const game = scoringGame;
+  const settings = scoringClockModes[game.mode];
+  const result = game.results[game.currentIndex];
+
+  if (!result) {
+    scoringFinishAroundClock();
+    return;
+  }
+
+  const target = scoringClockTargetLabel(game.mode, result.number);
+  const progress = (game.currentIndex / 20) * 100;
+
+  let instruction = "Hit the single";
+
+  if (game.mode === "doubles") {
+    instruction = "Hit the double";
+  } else if (game.mode === "trebles") {
+    instruction = "Hit the treble";
+  }
+
+  scoringShow(`
+    <h2 class="ti-score-title">${settings.title}</h2>
+
+    <div class="ti-clock-target">
+      <div class="ti-clock-target-label">CURRENT TARGET</div>
+      <div class="ti-clock-target-number">${target}</div>
+      <p>${instruction} ${result.number}</p>
+    </div>
+
+    <div class="ti-score-stats">
+      <div class="ti-score-stat">
+        <span>COMPLETED</span>
+        <strong>${game.currentIndex}/20</strong>
+      </div>
+
+      <div class="ti-score-stat">
+        <span>TOTAL DARTS</span>
+        <strong>${game.totalDarts}</strong>
+      </div>
+
+      <div class="ti-score-stat">
+        <span>TOTAL HITS</span>
+        <strong>${game.totalHits}</strong>
+      </div>
+    </div>
+
+    <div class="ti-score-card">
+      <h3>Progress</h3>
+
+      <div class="ti-clock-progress">
+        <div class="ti-clock-progress-fill"
+          style="width:${progress}%">
+        </div>
+      </div>
+
+      <p>
+        Target ${game.currentIndex + 1} of 20
+      </p>
+
+      <p>
+        Darts thrown at this target:
+        <strong>${result.darts}</strong>
+      </p>
+    </div>
+
+    <div class="ti-training-board-box">
+      <div id="tiAroundClockBoardMount"
+        class="ti-training-board">
+      </div>
+    </div>
+
+    <p class="ti-score-message">
+      ${target} is your current target.
+    </p>
+
+    <div class="ti-hit-buttons">
+      <button class="ti-score-button primary"
+        onclick="throwItAroundClockHit()">
+        HIT
+      </button>
+
+      <button class="ti-score-button"
+        onclick="throwItAroundClockMiss()">
+        MISS
+      </button>
+    </div>
+
+    <button class="ti-score-button"
+      onclick="throwItAroundClockLeave()">
+      Leave Training
+    </button>
+  `);
+
+  const mount = document.getElementById("tiAroundClockBoardMount");
+
+  if (
+    typeof window.createThrowItDartboard === "function" &&
+    mount
+  ) {
+    window.createThrowItDartboard("tiAroundClockBoardMount");
+    scoringHighlightTrainingSector(result.number);
+  } else if (mount) {
+    mount.innerHTML = `
+      <p>The dartboard could not be loaded.
+      Please reload the app.</p>
+    `;
+  }
+}
+
+function scoringRegisterAroundClockDart(hit) {
+  if (!scoringGame || scoringGame.type !== "aroundClock") return;
+
+  const game = scoringGame;
+  const result = game.results[game.currentIndex];
+
+  if (!result) return;
+
+  game.totalDarts++;
+  result.darts++;
+
+  if (hit) {
+    game.totalHits++;
+    result.hits++;
+
+    game.currentIndex++;
+
+    if (game.currentIndex >= 20) {
+      scoringFinishAroundClock();
+      return;
+    }
+  }
+
+  scoringRenderAroundClock();
+}
+
+window.throwItAroundClockHit = function() {
+  scoringRegisterAroundClockDart(true);
+};
+
+window.throwItAroundClockMiss = function() {
+  scoringRegisterAroundClockDart(false);
+};
+
+window.throwItAroundClockLeave = function() {
+  if (!scoringGame || scoringGame.type !== "aroundClock") return;
+
+  if (!confirm("Are you sure you want to leave this training session?")) {
+    return;
+  }
+
+  const mode = scoringGame.mode;
+  scoringGame = null;
+
+  window.throwItOpenAroundClock(mode);
+};
+
+function scoringFinishAroundClock() {
+  if (!scoringGame || scoringGame.type !== "aroundClock") return;
+
+  const game = scoringGame;
+  const settings = scoringClockModes[game.mode];
+
+  const percentage = game.totalDarts
+    ? ((game.totalHits / game.totalDarts) * 100).toFixed(1)
+    : "0.0";
+
+  const rows = game.results.map(result => {
+    const label = scoringClockTargetLabel(game.mode, result.number);
+
+    return `
+      <div class="ti-clock-result">
+        <span>${label}</span>
+        <strong>
+          ${result.darts} ${result.darts === 1 ? "dart" : "darts"}
+        </strong>
+      </div>
+    `;
+  }).join("");
+
+  scoringShow(`
+    <div class="ti-clock-complete">
+      <h2>🎯 Training Complete!</h2>
+      <p class="ti-score-subtitle">${settings.title}</p>
+    </div>
+
+    <div class="ti-score-card">
+      <h3>Overall Statistics</h3>
+
+      <div class="ti-score-stats">
+        <div class="ti-score-stat">
+          <span>TOTAL HITS</span>
+          <strong>${game.totalHits}</strong>
+        </div>
+
+        <div class="ti-score-stat">
+          <span>TOTAL DARTS</span>
+          <strong>${game.totalDarts}</strong>
+        </div>
+
+        <div class="ti-score-stat">
+          <span>HIT RATE</span>
+          <strong>${percentage}%</strong>
+        </div>
+      </div>
+    </div>
+
+    <div class="ti-score-card">
+      <h3>Results Per Target</h3>
+      ${rows}
+    </div>
+
+    <button class="ti-score-button primary"
+      onclick="throwItOpenAroundClock('${game.mode}')">
+      Play Again
     </button>
 
     <button class="ti-score-button"
@@ -1122,7 +1498,9 @@ function scoringRenderTraining() {
 }
 
 function scoringHighlightTrainingSector(number) {
-  const mount = document.getElementById("tiTrainingBoardMount");
+  const mount = document.getElementById("tiTrainingBoardMount") ||
+    document.getElementById("tiAroundClockBoardMount");
+
   const svg = mount?.querySelector("svg");
 
   if (!svg) return;
@@ -1195,9 +1573,40 @@ window.throwItScoringMiss = function() {
 };
 
 // =========================================
+// CONNECT AROUND THE CLOCK PRACTICE BUTTONS
+// No index.html edits required.
+// =========================================
+
+function scoringBindAroundClockButtons() {
+  const buttonModes = {
+    "Around the Clock - Singles": "singles",
+    "Around the Clock - Doubles": "doubles",
+    "Around the Clock - Trebles": "trebles"
+  };
+
+  document.querySelectorAll("button").forEach(button => {
+    const label = button.textContent.trim();
+
+    const mode = buttonModes[label];
+
+    if (!mode || button.dataset.throwItClockBound === "true") {
+      return;
+    }
+
+    button.dataset.throwItClockBound = "true";
+
+    button.addEventListener("click", event => {
+      event.preventDefault();
+      window.throwItOpenAroundClock(mode);
+    });
+  });
+}
+
+// =========================================
 // INITIALIZE
 // =========================================
 
 scoringCreatePage();
+scoringBindAroundClockButtons();
 
-console.log("ThrowIt Scoring & Doubles ready.");
+console.log("ThrowIt Scoring, Doubles & Around the Clock ready.");
