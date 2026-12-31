@@ -9,11 +9,13 @@ console.log("THROWIT AUTH LOADED");
 (function () {
   "use strict";
 
+  const REDIRECT_URL =
+    "https://blomqvistkasper769-cpu.github.io/ThrowIt/";
+
   function getSupabase() {
     if (!window.throwItSupabase) {
       throw new Error("Supabase connection is missing.");
     }
-
     return window.throwItSupabase;
   }
 
@@ -23,18 +25,14 @@ console.log("THROWIT AUTH LOADED");
 
   function setLoginMessage(message, isError = false) {
     const element = getElement("loginMessage");
-
     if (!element) return;
-
     element.textContent = message;
     element.style.color = isError ? "#ff7777" : "#20d968";
   }
 
   function setProfileMessage(message, isError = false) {
     const element = getElement("profileMessage");
-
     if (!element) return;
-
     element.textContent = message;
     element.style.color = isError ? "#ff7777" : "#20d968";
   }
@@ -64,11 +62,11 @@ console.log("THROWIT AUTH LOADED");
   }
 
   function getLoginValues() {
-    const name = getElement("loginName")?.value.trim() || "";
-    const email = getElement("loginEmail")?.value.trim() || "";
-    const password = getElement("loginPassword")?.value || "";
-
-    return { name, email, password };
+    return {
+      name: getElement("loginName")?.value.trim() || "",
+      email: getElement("loginEmail")?.value.trim() || "",
+      password: getElement("loginPassword")?.value || ""
+    };
   }
 
   function validateCredentials(email, password) {
@@ -108,7 +106,8 @@ console.log("THROWIT AUTH LOADED");
         options: {
           data: {
             player_name: name
-          }
+          },
+          emailRedirectTo: REDIRECT_URL
         }
       });
 
@@ -126,6 +125,43 @@ console.log("THROWIT AUTH LOADED");
     } catch (error) {
       console.error("Registration error:", error);
       setLoginMessage(error.message || "Could not create account.", true);
+    }
+  };
+
+  /* RESEND CONFIRMATION EMAIL */
+
+  window.throwItResendConfirmation = async function () {
+    const { email } = getLoginValues();
+
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setLoginMessage("Enter your email address first.", true);
+      return;
+    }
+
+    setLoginMessage("Sending a new confirmation email...");
+
+    try {
+      const supabase = getSupabase();
+
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email,
+        options: {
+          emailRedirectTo: REDIRECT_URL
+        }
+      });
+
+      if (error) throw error;
+
+      setLoginMessage(
+        "A new confirmation email has been sent. Check your inbox."
+      );
+    } catch (error) {
+      console.error("Resend confirmation error:", error);
+      setLoginMessage(
+        error.message || "Could not send confirmation email.",
+        true
+      );
     }
   };
 
@@ -150,7 +186,6 @@ console.log("THROWIT AUTH LOADED");
 
       updateProfile(data.user);
       setLoginMessage("Login successful!");
-
       window.showPage("profile");
     } catch (error) {
       console.error("Login error:", error);
@@ -172,7 +207,6 @@ console.log("THROWIT AUTH LOADED");
 
       updateProfile(null);
       setProfileMessage("You have been logged out.");
-
       window.showPage("home");
     } catch (error) {
       console.error("Logout error:", error);
