@@ -1,9 +1,9 @@
 
 /* =========================================
-   THROWIT - DARTBOT
+   THROWIT - SMART DARTBOT
    ========================================= */
 
-console.log("THROWIT DARTBOT LOADED");
+console.log("THROWIT SMART DARTBOT LOADED");
 
 const dartbotLevels = {
   James: 10,
@@ -28,7 +28,7 @@ let dartbotSettings = null;
 let dartbotThrowNumber = 0;
 
 /* =========================================
-   SHARED THROWIT DARTBOARD
+   DARTBOARD
    ========================================= */
 
 function createThrowItDartboard(mountId) {
@@ -75,17 +75,13 @@ function createThrowItDartboard(mountId) {
     <svg viewBox="0 0 300 300"
       xmlns="http://www.w3.org/2000/svg"
       role="img"
-      aria-label="Unbranded competition dartboard">
+      aria-label="Competition dartboard">
 
       <defs>
         <radialGradient id="dartboardBackground">
           <stop offset="0%" stop-color="#292929"/>
           <stop offset="100%" stop-color="#090909"/>
         </radialGradient>
-
-        <filter id="dartShadow">
-          <feGaussianBlur stdDeviation="2"/>
-        </filter>
       </defs>
 
       <circle cx="150" cy="150" r="147"
@@ -217,7 +213,7 @@ window.selectDartbot = function(name) {
 };
 
 /* =========================================
-   START BULL UP
+   BULL UP
    ========================================= */
 
 window.startDartbotBullup = function() {
@@ -273,9 +269,8 @@ function updateBullupDisplay() {
       secondName + " throws next.";
   }
 
-  const playerButtons = document.getElementById("bullupPlayerButtons");
-
-  playerButtons.hidden = dartbotBullupScores[0] !== null;
+  document.getElementById("bullupPlayerButtons").hidden =
+    dartbotBullupScores[0] !== null;
 }
 
 window.submitBullupPlayer = function(score) {
@@ -404,7 +399,7 @@ function startDartbotMatch(winnerIndex) {
         matchState.currentPlayer = winnerIndex;
       }
     } catch (error) {
-      console.warn("Could not set the Bull Up winner as starter.", error);
+      console.warn("Could not set Bull Up winner as starter.", error);
     }
 
     if (typeof window.updateMatchDisplay === "function") {
@@ -425,42 +420,230 @@ function startDartbotMatch(winnerIndex) {
 }
 
 /* =========================================
-   DARTBOT THROW GENERATOR
+   DART TARGETS AND CHECKOUT ROUTES
    ========================================= */
 
-function randomDartForLevel(level) {
-  const accuracy = level / 100;
-  const roll = Math.random();
+const dartboardNumbers = [
+  20, 1, 18, 4, 13, 6, 10, 15, 2, 17,
+  3, 19, 7, 16, 8, 11, 14, 9, 12, 5
+];
 
-  let number;
-  let multiplier = 1;
+function createTarget(number, multiplier) {
+  return {
+    number,
+    multiplier,
+    score: number * multiplier,
+    label:
+      multiplier === 3 ? "T" + number :
+      multiplier === 2 ? "D" + number :
+      "S" + number
+  };
+}
 
-  if (roll < accuracy * 0.42) {
-    number = 20;
-    multiplier = 3;
-  } else if (roll < accuracy * 0.58) {
-    number = 19;
-    multiplier = 3;
-  } else if (roll < accuracy * 0.72) {
-    number = 18;
-    multiplier = 3;
-  } else if (roll < accuracy * 0.82) {
-    number = 20;
-    multiplier = 1;
-  } else if (roll < accuracy * 0.91) {
-    number = 19;
-    multiplier = 1;
-  } else {
-    number = Math.floor(Math.random() * 20) + 1;
-    multiplier = 1;
+function getBotTargets() {
+  const targets = [];
+
+  // High scoring targets first.
+  for (const number of [20, 19, 18, 17, 16, 15, 14, 13, 12, 11, 10]) {
+    targets.push(createTarget(number, 3));
   }
 
-  if (Math.random() > accuracy + 0.12) {
-    number = Math.floor(Math.random() * 20) + 1;
-    multiplier = 1;
+  // Remaining treble targets.
+  for (let number = 9; number >= 1; number--) {
+    targets.push(createTarget(number, 3));
   }
 
-  if (number === 20 && multiplier === 3 && Math.random() < 0.08) {
+  // Singles.
+  for (const number of dartboardNumbers) {
+    targets.push(createTarget(number, 1));
+  }
+
+  // Preferred doubles first.
+  for (const number of [20, 16, 18, 12, 10, 8, 4, 2, 1]) {
+    targets.push(createTarget(number, 2));
+  }
+
+  // All other doubles.
+  for (let number = 1; number <= 20; number++) {
+    if (![20, 16, 18, 12, 10, 8, 4, 2, 1].includes(number)) {
+      targets.push(createTarget(number, 2));
+    }
+  }
+
+  // Bullseye and outer bull.
+  targets.push({
+    number: 25,
+    multiplier: 2,
+    score: 50,
+    label: "BULL"
+  });
+
+  targets.push({
+    number: 25,
+    multiplier: 1,
+    score: 25,
+    label: "25"
+  });
+
+  return targets;
+}
+
+const botTargets = getBotTargets();
+
+function isValidFinishingTarget(target, gameOut) {
+  if (gameOut !== "double") {
+    return true;
+  }
+
+  return target.multiplier === 2;
+}
+
+/*
+  Finds a checkout route.
+
+  Examples:
+  40  = D20
+  32  = D16
+  100 = T20, D20
+  121 = T20, 11, D20
+  170 = T20, T20, Bull
+*/
+
+function findCheckoutRoute(score, dartsLeft, gameOut) {
+  if (score <= 0 || dartsLeft <= 0) return null;
+
+  const memo = new Map();
+
+  function search(remaining, darts) {
+    if (remaining <= 0 || darts <= 0) return null;
+
+    const key = remaining + "-" + darts;
+
+    if (memo.has(key)) {
+      return memo.get(key);
+    }
+
+    if (darts === 1) {
+      const finish = botTargets.find(target =>
+        target.score === remaining &&
+        isValidFinishingTarget(target, gameOut)
+      );
+
+      const result = finish ? [finish] : null;
+
+      memo.set(key, result);
+      return result;
+    }
+
+    for (const target of botTargets) {
+      if (target.score >= remaining) continue;
+
+      const nextRemaining = remaining - target.score;
+
+      // Leaving 1 is never a valid checkout.
+      if (nextRemaining === 1) continue;
+
+      const rest = search(nextRemaining, darts - 1);
+
+      if (rest) {
+        const result = [target, ...rest];
+        memo.set(key, result);
+        return result;
+      }
+    }
+
+    memo.set(key, null);
+    return null;
+  }
+
+  return search(score, dartsLeft);
+}
+
+/*
+  Selects the next target.
+
+  First priority:
+  Complete a checkout route.
+
+  Second priority:
+  Set up a checkout for the remaining darts.
+
+  Normal scoring:
+  Aim for treble 20.
+*/
+
+function chooseBotTarget(remaining, dartsLeft, gameOut, needsDoubleIn) {
+  if (needsDoubleIn) {
+    return createTarget(20, 2);
+  }
+
+  const checkout = findCheckoutRoute(
+    remaining,
+    dartsLeft,
+    gameOut
+  );
+
+  if (checkout && checkout.length) {
+    return checkout[0];
+  }
+
+  if (remaining > 170) {
+    return createTarget(20, 3);
+  }
+
+  // Try to leave a checkout for the next darts.
+  if (dartsLeft > 1) {
+    for (const target of botTargets) {
+      if (target.score >= remaining) continue;
+
+      const nextRemaining = remaining - target.score;
+
+      if (nextRemaining === 1) continue;
+
+      const nextRoute = findCheckoutRoute(
+        nextRemaining,
+        dartsLeft - 1,
+        gameOut
+      );
+
+      if (nextRoute) {
+        return target;
+      }
+    }
+  }
+
+  // If no route is available, keep scoring safely.
+  for (const target of botTargets) {
+    if (target.score <= remaining - 2) {
+      if (target.multiplier === 3) {
+        return target;
+      }
+    }
+  }
+
+  return createTarget(20, 1);
+}
+
+/* =========================================
+   DARTBOT ACCURACY
+   ========================================= */
+
+function getAdjacentNumber(number) {
+  const index = dartboardNumbers.indexOf(number);
+
+  if (index === -1) return number;
+
+  const direction = Math.random() < 0.5 ? -1 : 1;
+
+  const nextIndex =
+    (index + direction + dartboardNumbers.length) %
+    dartboardNumbers.length;
+
+  return dartboardNumbers[nextIndex];
+}
+
+function makeDart(number, multiplier) {
+  if (number === 0) {
     return {
       number: 0,
       multiplier: 1,
@@ -472,10 +655,108 @@ function randomDartForLevel(level) {
   return {
     number,
     multiplier,
-    label: multiplier === 3 ? "T" + number :
-      multiplier === 2 ? "D" + number : "S" + number,
+    label:
+      number === 25 && multiplier === 2 ? "BULL" :
+      number === 25 ? "25" :
+      multiplier === 3 ? "T" + number :
+      multiplier === 2 ? "D" + number :
+      "S" + number,
     score: number * multiplier
   };
+}
+
+/*
+  The bot aims at a specific target.
+  Its level determines how often it hits that target.
+*/
+
+function throwAtTarget(target, level) {
+  const accuracy = level / 100;
+  const roll = Math.random();
+
+  // Bullseye target.
+  if (target.number === 25 && target.multiplier === 2) {
+    const bullChance = 0.12 + accuracy * 0.58;
+
+    if (roll < bullChance) {
+      return makeDart(25, 2);
+    }
+
+    if (roll < bullChance + 0.48) {
+      return makeDart(25, 1);
+    }
+
+    return makeDart(0, 1);
+  }
+
+  // Outer bull target.
+  if (target.number === 25) {
+    const outerChance = 0.35 + accuracy * 0.45;
+
+    if (roll < outerChance) {
+      return makeDart(25, 1);
+    }
+
+    if (roll < outerChance + 0.18) {
+      return makeDart(25, 2);
+    }
+
+    return makeDart(0, 1);
+  }
+
+  // Triple targets.
+  if (target.multiplier === 3) {
+    const tripleChance = 0.16 + accuracy * 0.68;
+
+    if (roll < tripleChance) {
+      return makeDart(target.number, 3);
+    }
+
+    if (roll < tripleChance + 0.48) {
+      return makeDart(target.number, 1);
+    }
+
+    if (roll < tripleChance + 0.73) {
+      return makeDart(getAdjacentNumber(target.number), 1);
+    }
+
+    return makeDart(
+      dartboardNumbers[Math.floor(Math.random() * 20)],
+      1
+    );
+  }
+
+  // Double targets.
+  if (target.multiplier === 2) {
+    const doubleChance = 0.18 + accuracy * 0.70;
+
+    if (roll < doubleChance) {
+      return makeDart(target.number, 2);
+    }
+
+    if (roll < doubleChance + 0.52) {
+      return makeDart(target.number, 1);
+    }
+
+    if (roll < doubleChance + 0.76) {
+      return makeDart(getAdjacentNumber(target.number), 1);
+    }
+
+    return makeDart(0, 1);
+  }
+
+  // Single targets.
+  const singleChance = 0.55 + accuracy * 0.40;
+
+  if (roll < singleChance) {
+    return makeDart(target.number, 1);
+  }
+
+  if (roll < singleChance + 0.25) {
+    return makeDart(getAdjacentNumber(target.number), 1);
+  }
+
+  return makeDart(0, 1);
 }
 
 /* =========================================
@@ -505,7 +786,7 @@ function isDartbotTurn() {
 }
 
 /* =========================================
-   PLAY DARTBOT TURN
+   PLAY SMART DARTBOT TURN
    ========================================= */
 
 function playDartbotTurn() {
@@ -518,44 +799,53 @@ function playDartbotTurn() {
   dartbotRunning = true;
   dartbotThrowNumber = 0;
 
-  // Clear the previous turn's darts.
   const arrow = document.getElementById("dartbotArrow");
-  if (arrow) arrow.innerHTML = "";
 
-  console.log("🎯 DARTBOT: Starting turn!");
+  if (arrow) {
+    arrow.innerHTML = "";
+  }
+
+  const botLevel = dartbotLevels[dartbotSettings.bot];
+
+  console.log("🎯 SMART DARTBOT STARTING");
   console.log("Bot:", dartbotSettings.bot);
-  console.log("Level:", dartbotLevels[dartbotSettings.bot]);
+  console.log("Level:", botLevel);
 
   document.getElementById("dartbotStatus").textContent =
-    dartbotSettings.bot + " is throwing...";
+    dartbotSettings.bot + " is thinking...";
 
   document.getElementById("dartbotLastThrow").textContent =
-    "Getting ready...";
+    "Planning throw...";
 
   if (typeof window.setMatchEntryMode === "function") {
     window.setMatchEntryMode("darts");
   }
 
+  let plannedRemaining = 501;
+  let botHasStarted = true;
+
+  try {
+    if (
+      typeof matchState !== "undefined" &&
+      matchState.players &&
+      matchState.players[1]
+    ) {
+      plannedRemaining = matchState.players[1].remaining;
+
+      botHasStarted = !!matchState.players[1].hasStarted;
+    }
+  } catch (error) {
+    console.warn("Could not read bot score:", error);
+  }
+
   const gameIn = document.getElementById("gameIn").value;
+  const gameOut = document.getElementById("gameOut").value;
 
-  const firstDart = randomDartForLevel(
-    dartbotLevels[dartbotSettings.bot]
-  );
-
-  if (gameIn === "double") {
-    firstDart.number = Math.floor(Math.random() * 20) + 1;
-    firstDart.multiplier = 2;
-    firstDart.label = "D" + firstDart.number;
-    firstDart.score = firstDart.number * 2;
+  if (gameIn !== "double") {
+    botHasStarted = true;
   }
 
-  const darts = [firstDart];
-
-  while (darts.length < 3) {
-    darts.push(
-      randomDartForLevel(dartbotLevels[dartbotSettings.bot])
-    );
-  }
+  let dartsThrown = 0;
 
   function throwOneDart() {
     if (!isDartbotTurn()) {
@@ -563,19 +853,34 @@ function playDartbotTurn() {
       return;
     }
 
-    if (dartbotThrowNumber >= 3) {
+    if (dartsThrown >= 3) {
       dartbotRunning = false;
       return;
     }
 
-    const dart = darts[dartbotThrowNumber];
+    const dartsLeft = 3 - dartsThrown;
+
+    const needsDoubleIn =
+      gameIn === "double" && !botHasStarted;
+
+    const target = chooseBotTarget(
+      plannedRemaining,
+      dartsLeft,
+      gameOut,
+      needsDoubleIn
+    );
+
+    const dart = throwAtTarget(target, botLevel);
 
     console.log(
-      "🎯 DARTBOT THROW",
-      dartbotThrowNumber + 1,
+      "🎯 BOT TARGET:",
+      target.label,
+      "ACTUAL THROW:",
       dart.label,
-      "Score:",
-      dart.score
+      "SCORE:",
+      dart.score,
+      "REMAINING BEFORE:",
+      plannedRemaining
     );
 
     if (typeof window.setMatchMultiplier === "function") {
@@ -585,20 +890,37 @@ function playDartbotTurn() {
     showDartOnBoard(dart);
 
     document.getElementById("dartbotLastThrow").textContent =
-      "Dart " + (dartbotThrowNumber + 1) + ": " +
+      "Dart " + (dartsThrown + 1) + ": " +
       dart.label + " (" + dart.score + ")";
 
-    dartbotThrowNumber++;
+    dartsThrown++;
+    dartbotThrowNumber = dartsThrown;
 
-    if (typeof window.addMatchDart === "function") {
-      window.addMatchDart(dart.number);
-    } else {
+    if (typeof window.addMatchDart !== "function") {
       dartbotRunning = false;
       console.error("addMatchDart was not found.");
       return;
     }
 
-    if (dartbotThrowNumber < 3 && isDartbotTurn()) {
+    window.addMatchDart(dart.number);
+
+    // Double-in: the bot must hit a double before scoring starts.
+    if (!botHasStarted) {
+      if (dart.multiplier === 2) {
+        botHasStarted = true;
+        plannedRemaining -= dart.score;
+      }
+    } else {
+      plannedRemaining -= dart.score;
+    }
+
+    // Stop planning if the match engine has already ended the turn.
+    if (!isDartbotTurn()) {
+      dartbotRunning = false;
+      return;
+    }
+
+    if (dartsThrown < 3) {
       setTimeout(throwOneDart, 850);
     } else {
       setTimeout(() => {
@@ -606,6 +928,11 @@ function playDartbotTurn() {
 
         document.getElementById("dartbotStatus").textContent =
           "Turn complete.";
+
+        console.log(
+          "🎯 DARTBOT TURN COMPLETE. Planned remaining:",
+          plannedRemaining
+        );
       }, 500);
     }
   }
@@ -637,16 +964,11 @@ function showDartOnBoard(dart) {
   let distance = 55 + Math.random() * 65;
 
   if (dart.number === 25) {
-    distance = 10;
+    distance = dart.multiplier === 2 ? 7 : 12;
   } else if (dart.number === 0) {
     distance = 130;
   } else {
-    const boardNumbers = [
-      20, 1, 18, 4, 13, 6, 10, 15, 2, 17,
-      3, 19, 7, 16, 8, 11, 14, 9, 12, 5
-    ];
-
-    const index = boardNumbers.indexOf(dart.number);
+    const index = dartboardNumbers.indexOf(dart.number);
 
     angle = index * 18 - 90 + (Math.random() * 8 - 4);
 
@@ -676,8 +998,6 @@ function showDartOnBoard(dart) {
   const flightX = tipX + dx * 47;
   const flightY = tipY + dy * 47;
 
-  // Create a separate group for this dart.
-  // This keeps earlier darts on the board.
   const dartGroup = document.createElementNS(
     "http://www.w3.org/2000/svg",
     "g"
@@ -796,7 +1116,6 @@ function showDartOnBoard(dart) {
     />
   `;
 
-  // Append instead of replacing the previous dart.
   arrow.appendChild(dartGroup);
 
   console.log("🎯 Dart displayed:", dart.label);
@@ -815,7 +1134,6 @@ document.addEventListener("keydown", function(event) {
 
   const target = event.target;
 
-  // Do not interfere with textareas or buttons.
   if (
     target.tagName === "TEXTAREA" ||
     target.tagName === "BUTTON"
@@ -823,12 +1141,10 @@ document.addEventListener("keydown", function(event) {
     return;
   }
 
-  // Only handle Enter when the user is entering a score.
   if (!entryArea.contains(target)) return;
 
   event.preventDefault();
 
-  // If the score input belongs to a form, submit that form.
   const form = target.closest("form");
 
   if (form) {
@@ -844,7 +1160,6 @@ document.addEventListener("keydown", function(event) {
     return;
   }
 
-  // Otherwise find the existing score-submit button.
   const buttons = Array.from(entryArea.querySelectorAll("button"));
 
   const submitButton = buttons.find(button => {
@@ -924,4 +1239,4 @@ function stopDartbot() {
   }
 }
 
-console.log("🎯 ThrowIt Dartbot and improved dartboard ready.");
+console.log("🎯 ThrowIt smart Dartbot ready.");
