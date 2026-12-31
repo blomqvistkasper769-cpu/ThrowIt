@@ -2,6 +2,7 @@
 /* =========================================
    THROWIT - CHECKOUT CHALLENGE
    10 RANDOM CHECKOUTS
+   TOTAL SCORE + INDIVIDUAL DARTS
    ========================================= */
 
 console.log("THROWIT CHECKOUT LOADED");
@@ -28,51 +29,27 @@ console.log("THROWIT CHECKOUT LOADED");
     }
   };
 
-  const checkoutSegments = [];
-
-  checkoutSegments.push({
-    label: "MISS",
-    score: 0,
-    double: false
-  });
+  const checkoutSegments = [
+    { label: "MISS", score: 0, double: false }
+  ];
 
   for (let n = 1; n <= 20; n++) {
-    checkoutSegments.push({
-      label: "S" + n,
-      score: n,
-      double: false
-    });
-
-    checkoutSegments.push({
-      label: "D" + n,
-      score: n * 2,
-      double: true
-    });
-
-    checkoutSegments.push({
-      label: "T" + n,
-      score: n * 3,
-      double: false
-    });
+    checkoutSegments.push(
+      { label: "S" + n, score: n, double: false },
+      { label: "D" + n, score: n * 2, double: true },
+      { label: "T" + n, score: n * 3, double: false }
+    );
   }
 
-  checkoutSegments.push({
-    label: "25",
-    score: 25,
-    double: false
-  });
-
-  checkoutSegments.push({
-    label: "BULL",
-    score: 50,
-    double: true
-  });
+  checkoutSegments.push(
+    { label: "25", score: 25, double: false },
+    { label: "BULL", score: 50, double: true }
+  );
 
   let checkoutGame = null;
 
   function checkoutPossibleNumbers() {
     const possible = new Set();
-
     const doubles = [];
 
     for (let n = 1; n <= 20; n++) {
@@ -85,27 +62,20 @@ console.log("THROWIT CHECKOUT LOADED");
       .filter(s => s.score > 0)
       .map(s => s.score);
 
-    // One dart
     doubles.forEach(d => possible.add(d));
 
-    // Two darts
     scores.forEach(a => {
       doubles.forEach(d => {
-        if (a + d <= 170) {
-          possible.add(a + d);
-        }
+        if (a + d <= 170) possible.add(a + d);
       });
     });
 
-    // Three darts
     scores.forEach(a => {
       scores.forEach(b => {
         doubles.forEach(d => {
           const total = a + b + d;
 
-          if (total <= 170) {
-            possible.add(total);
-          }
+          if (total <= 170) possible.add(total);
         });
       });
     });
@@ -117,7 +87,6 @@ console.log("THROWIT CHECKOUT LOADED");
 
   function checkoutRandomNumbers() {
     const available = checkoutPossibleNumbers();
-
     const result = [];
 
     while (result.length < 10 && available.length) {
@@ -132,12 +101,9 @@ console.log("THROWIT CHECKOUT LOADED");
   }
 
   function checkoutCreateStyles() {
-    if (document.getElementById("throwItCheckoutStyles")) {
-      return;
-    }
+    if (document.getElementById("throwItCheckoutStyles")) return;
 
     const style = document.createElement("style");
-
     style.id = "throwItCheckoutStyles";
 
     style.textContent = `
@@ -147,6 +113,11 @@ console.log("THROWIT CHECKOUT LOADED");
         min-height: 100%;
         padding: 22px;
         font-family: inherit;
+        box-sizing: border-box;
+      }
+
+      .ti-checkout * {
+        box-sizing: border-box;
       }
 
       .ti-checkout-header {
@@ -170,11 +141,7 @@ console.log("THROWIT CHECKOUT LOADED");
       }
 
       .ti-checkout-panel {
-        background: linear-gradient(
-          145deg,
-          #102c1c,
-          #07170e
-        );
+        background: linear-gradient(145deg,#102c1c,#07170e);
         border: 2px solid #24d765;
         border-radius: 22px;
         padding: 25px 18px;
@@ -192,7 +159,7 @@ console.log("THROWIT CHECKOUT LOADED");
       }
 
       .ti-checkout-number {
-        font-size: clamp(65px, 16vw, 100px);
+        font-size: clamp(65px,16vw,100px);
         font-weight: 1000;
         line-height: 1.1;
         color: #45ff82;
@@ -207,7 +174,7 @@ console.log("THROWIT CHECKOUT LOADED");
 
       .ti-checkout-stats {
         display: grid;
-        grid-template-columns: repeat(3, 1fr);
+        grid-template-columns: repeat(3,1fr);
         gap: 9px;
         margin-bottom: 20px;
       }
@@ -247,18 +214,6 @@ console.log("THROWIT CHECKOUT LOADED");
         font-size: 16px;
       }
 
-      .ti-checkout-select {
-        width: 100%;
-        box-sizing: border-box;
-        padding: 15px;
-        background: #19251d;
-        color: white;
-        border: 1px solid #3b6548;
-        border-radius: 11px;
-        font-size: 16px;
-        margin-bottom: 12px;
-      }
-
       .ti-checkout-button {
         width: 100%;
         border: 0;
@@ -286,6 +241,54 @@ console.log("THROWIT CHECKOUT LOADED");
         cursor: not-allowed;
       }
 
+      .ti-checkout-tabs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        margin-bottom: 15px;
+      }
+
+      .ti-checkout-tab {
+        padding: 13px 8px;
+        border-radius: 10px;
+        border: 1px solid #31563c;
+        background: #17231b;
+        color: #c4d5c8;
+        font-size: 13px;
+        font-weight: 900;
+        cursor: pointer;
+      }
+
+      .ti-checkout-tab.active {
+        background: #36ed75;
+        color: #06120a;
+        border-color: #36ed75;
+      }
+
+      .ti-checkout-input {
+        width: 100%;
+        padding: 16px;
+        border-radius: 11px;
+        border: 1px solid #3b6548;
+        background: #19251d;
+        color: white;
+        font-size: 22px;
+        font-weight: 800;
+        text-align: center;
+        margin: 5px 0 10px;
+      }
+
+      .ti-checkout-select {
+        width: 100%;
+        padding: 15px;
+        background: #19251d;
+        color: white;
+        border: 1px solid #3b6548;
+        border-radius: 11px;
+        font-size: 16px;
+        margin-bottom: 12px;
+      }
+
       .ti-checkout-darts {
         display: flex;
         gap: 8px;
@@ -299,6 +302,7 @@ console.log("THROWIT CHECKOUT LOADED");
         border-radius: 10px;
         padding: 12px 3px;
         text-align: center;
+        min-width: 0;
       }
 
       .ti-checkout-dart strong {
@@ -327,11 +331,7 @@ console.log("THROWIT CHECKOUT LOADED");
         text-align: center;
         padding: 25px 16px;
         border-radius: 19px;
-        background: linear-gradient(
-          145deg,
-          #123b22,
-          #07170d
-        );
+        background: linear-gradient(145deg,#123b22,#07170d);
         border: 2px solid #40f77d;
         margin-bottom: 17px;
       }
@@ -393,13 +393,8 @@ console.log("THROWIT CHECKOUT LOADED");
       }
 
       @media (max-width: 420px) {
-        .ti-checkout {
-          padding: 13px;
-        }
-
-        .ti-checkout-panel {
-          padding: 20px 10px;
-        }
+        .ti-checkout { padding: 13px; }
+        .ti-checkout-panel { padding: 20px 10px; }
       }
     `;
 
@@ -412,9 +407,14 @@ console.log("THROWIT CHECKOUT LOADED");
     if (!root) {
       root = document.createElement("div");
       root.id = "throwItCheckoutRoot";
-      root.style.display = "none";
 
-      document.body.appendChild(root);
+      const page = document.getElementById("random-checkouts");
+
+      if (page) {
+        page.appendChild(root);
+      } else {
+        document.body.appendChild(root);
+      }
     }
 
     return root;
@@ -426,14 +426,6 @@ console.log("THROWIT CHECKOUT LOADED");
     root.innerHTML = html;
     root.style.display = "block";
 
-    const otherPages = document.querySelectorAll(
-      "main, section, .page, .app-page"
-    );
-
-    otherPages.forEach(page => {
-      if (page !== root && page.contains(root)) return;
-    });
-
     root.scrollIntoView({
       behavior: "smooth",
       block: "start"
@@ -442,14 +434,19 @@ console.log("THROWIT CHECKOUT LOADED");
 
   function checkoutBack() {
     const root = checkoutGetRoot();
+    root.innerHTML = "";
     root.style.display = "none";
 
     if (typeof window.showPage === "function") {
-      window.showPage("home");
+      window.showPage("exercises");
     }
   }
 
   function checkoutStart() {
+    if (typeof window.showPage === "function") {
+      window.showPage("random-checkouts");
+    }
+
     checkoutGame = {
       numbers: checkoutRandomNumbers(),
       index: 0,
@@ -474,26 +471,42 @@ console.log("THROWIT CHECKOUT LOADED");
       visitDarts: 0,
       visitScores: [],
       doubles: 0,
-      finished: false
+      finished: false,
+      inputMode: "individual",
+      message: ""
     };
 
     checkoutRender();
   }
 
   function checkoutDartOptions() {
-    return checkoutSegments.map((segment, index) => {
-      return `
-        <option value="${index}">
-          ${segment.label} — ${segment.score}
-        </option>
-      `;
-    }).join("");
+    return checkoutSegments.map((segment, index) => `
+      <option value="${index}">
+        ${segment.label} — ${segment.score}
+      </option>
+    `).join("");
+  }
+
+  function checkoutSetMode(mode) {
+    const current = checkoutGame?.current;
+    if (!current || current.finished) return;
+
+    if (mode === "total" && current.visitDarts > 0) {
+      current.message = "Total Score can only be used before registering individual darts in this visit.";
+      checkoutRender();
+      return;
+    }
+
+    current.inputMode = mode;
+    current.message = "";
+    checkoutRender();
   }
 
   function checkoutRender() {
+    if (!checkoutGame || !checkoutGame.current) return;
+
     const game = checkoutGame;
     const current = game.current;
-
     const root = checkoutGetRoot();
 
     root.innerHTML = `
@@ -524,14 +537,8 @@ console.log("THROWIT CHECKOUT LOADED");
         </div>
 
         <div class="ti-checkout-panel">
-          <div class="ti-checkout-question">
-            YOUR CHECKOUT
-          </div>
-
-          <div class="ti-checkout-number">
-            ${current.target}
-          </div>
-
+          <div class="ti-checkout-question">YOUR CHECKOUT</div>
+          <div class="ti-checkout-number">${current.target}</div>
           <div class="ti-checkout-info">
             Finish on a double or Bull
           </div>
@@ -555,40 +562,88 @@ console.log("THROWIT CHECKOUT LOADED");
         </div>
 
         <div class="ti-checkout-section">
-          <h3>Register your dart</h3>
+          <h3>Enter your score</h3>
 
-          <div class="ti-checkout-darts">
-            ${[0, 1, 2].map(i => `
-              <div class="ti-checkout-dart">
-                <span>DART ${i + 1}</span>
-                <strong>
-                  ${current.visitScores[i] === undefined
-                    ? "—"
-                    : current.visitScores[i].label}
-                </strong>
+          <div class="ti-checkout-tabs">
+            <button
+              class="ti-checkout-tab ${current.inputMode === "total" ? "active" : ""}"
+              onclick="window.throwItCheckoutSetMode('total')">
+              TOTAL SCORE
+            </button>
+
+            <button
+              class="ti-checkout-tab ${current.inputMode === "individual" ? "active" : ""}"
+              onclick="window.throwItCheckoutSetMode('individual')">
+              INDIVIDUAL DARTS
+            </button>
+          </div>
+
+          ${current.inputMode === "total" ? `
+            <div>
+              <p class="ti-checkout-muted">
+                Enter the total score for your three darts.
+              </p>
+
+              <input
+                id="tiCheckoutTotalInput"
+                class="ti-checkout-input"
+                type="number"
+                min="0"
+                max="180"
+                step="1"
+                placeholder="Enter score"
+                inputmode="numeric"
+              >
+
+              <button
+                class="ti-checkout-button ti-checkout-primary"
+                onclick="window.throwItCheckoutRegisterTotal()">
+                REGISTER TOTAL SCORE
+              </button>
+
+              <div class="ti-checkout-muted" style="margin-top:12px">
+                A checkout must be entered using Individual Darts
+                so the final double can be verified.
               </div>
-            `).join("")}
-          </div>
+            </div>
+          ` : `
+            <div class="ti-checkout-darts">
+              ${[0, 1, 2].map(i => `
+                <div class="ti-checkout-dart">
+                  <span>DART ${i + 1}</span>
+                  <strong>
+                    ${current.visitScores[i] === undefined
+                      ? "—"
+                      : current.visitScores[i].label}
+                  </strong>
+                </div>
+              `).join("")}
+            </div>
 
-          <select
-            class="ti-checkout-select"
-            id="tiCheckoutDartSelect"
-          >
-            ${checkoutDartOptions()}
-          </select>
+            <select
+              class="ti-checkout-select"
+              id="tiCheckoutDartSelect">
+              ${checkoutDartOptions()}
+            </select>
 
-          <button
-            class="ti-checkout-button ti-checkout-primary"
-            onclick="window.throwItCheckoutRegister()"
-            ${current.darts >= 9 ? "disabled" : ""}
-          >
-            REGISTER DART
-          </button>
+            <button
+              class="ti-checkout-button ti-checkout-primary"
+              onclick="window.throwItCheckoutRegister()"
+              ${current.visitDarts >= 3 || current.darts >= 9 ? "disabled" : ""}>
+              REGISTER DART
+            </button>
 
-          <div class="ti-checkout-muted" style="margin-top:12px">
-            Your score is calculated after every dart.
-            A checkout must finish on a double.
-          </div>
+            <div class="ti-checkout-muted" style="margin-top:12px">
+              Choose the exact segment hit by each dart.
+              Doubles and Bull count as finishing doubles.
+            </div>
+          `}
+
+          ${current.message ? `
+            <div class="ti-checkout-message">
+              ${current.message}
+            </div>
+          ` : ""}
         </div>
 
         <div class="ti-checkout-section">
@@ -614,30 +669,21 @@ console.log("THROWIT CHECKOUT LOADED");
 
       </div>
     `;
-
-    root.style.display = "block";
   }
 
   function checkoutRegister() {
-    const current = checkoutGame.current;
-
+    const current = checkoutGame?.current;
     if (!current || current.finished) return;
+    if (current.visitDarts >= 3 || current.darts >= 9) return;
 
-    const select = document.getElementById(
-      "tiCheckoutDartSelect"
-    );
-
+    const select = document.getElementById("tiCheckoutDartSelect");
     if (!select) return;
 
-    const segment = checkoutSegments[
-      Number(select.value)
-    ];
-
+    const segment = checkoutSegments[Number(select.value)];
     if (!segment) return;
 
     current.darts++;
     current.visitDarts++;
-
     checkoutGame.totalDarts++;
 
     current.visitScores.push({
@@ -652,7 +698,6 @@ console.log("THROWIT CHECKOUT LOADED");
 
     const next = current.remaining - segment.score;
 
-    // Bust
     if (
       next < 0 ||
       next === 1 ||
@@ -663,37 +708,90 @@ console.log("THROWIT CHECKOUT LOADED");
       checkoutFinishVisit(
         "BUST! Your score returns to the start of the visit."
       );
-
       return;
     }
 
     current.remaining = next;
 
-    // Successful checkout
     if (next === 0 && segment.double) {
       checkoutComplete();
       return;
     }
 
-    // End of visit
     if (current.visitDarts >= 3) {
-      if (current.darts >= 9) {
-        checkoutFail();
-        return;
-      }
+      checkoutEndVisit();
+      return;
+    }
 
-      current.visitStart = current.remaining;
-      current.visitDarts = 0;
-      current.visitScores = [];
+    checkoutRender();
+  }
 
+  function checkoutRegisterTotal() {
+    const current = checkoutGame?.current;
+    if (!current || current.finished) return;
+
+    if (current.visitDarts > 0) {
+      current.message =
+        "You have already entered individual darts this visit.";
       checkoutRender();
       return;
     }
+
+    const input = document.getElementById("tiCheckoutTotalInput");
+    if (!input) return;
+
+    const score = Number(input.value);
+
+    if (
+      input.value.trim() === "" ||
+      !Number.isInteger(score) ||
+      score < 0 ||
+      score > 180
+    ) {
+      current.message = "Enter a valid score between 0 and 180.";
+      checkoutRender();
+      return;
+    }
+
+    // Total score cannot prove a double-out.
+    if (score === current.remaining) {
+      current.message =
+        "You are on a checkout! Switch to Individual Darts to register the final double.";
+      checkoutRender();
+      return;
+    }
+
+    current.darts += 3;
+    current.visitDarts = 3;
+    checkoutGame.totalDarts += 3;
+
+    const next = current.remaining - score;
+
+    if (next < 0 || next === 1) {
+      current.remaining = current.visitStart;
+      checkoutFinishVisit(
+        "BUST! Your score returns to the start of the visit."
+      );
+      return;
+    }
+
+    current.remaining = next;
+    checkoutEndVisit();
+  }
+
+  function checkoutEndVisit() {
+    const current = checkoutGame.current;
 
     if (current.darts >= 9) {
       checkoutFail();
       return;
     }
+
+    current.visitStart = current.remaining;
+    current.visitDarts = 0;
+    current.visitScores = [];
+    current.inputMode = "individual";
+    current.message = "";
 
     checkoutRender();
   }
@@ -709,23 +807,22 @@ console.log("THROWIT CHECKOUT LOADED");
     current.visitStart = current.remaining;
     current.visitDarts = 0;
     current.visitScores = [];
+    current.inputMode = "individual";
+    current.message = message;
 
     checkoutRender();
   }
 
   function checkoutComplete() {
     const current = checkoutGame.current;
-
     current.finished = true;
 
-    const result = {
+    checkoutGame.completed.push({
       number: current.target,
       success: true,
       darts: current.darts,
       doubles: current.doubles
-    };
-
-    checkoutGame.completed.push(result);
+    });
 
     checkoutShow(`
       <div class="ti-checkout">
@@ -753,7 +850,7 @@ console.log("THROWIT CHECKOUT LOADED");
           </div>
 
           <div class="ti-checkout-stat">
-            <strong>${gameProgress()}</strong>
+            <strong>${checkoutGame.completed.length}</strong>
             <span>Completed</span>
           </div>
         </div>
@@ -769,11 +866,7 @@ console.log("THROWIT CHECKOUT LOADED");
     `);
   }
 
-  function gameProgress() {
-    return checkoutGame.completed.length;
-  }
-
-  function checkoutFail(message) {
+  function checkoutFail() {
     const current = checkoutGame.current;
 
     checkoutGame.failed.push({
@@ -839,7 +932,6 @@ console.log("THROWIT CHECKOUT LOADED");
 
   function checkoutFinishGame() {
     const game = checkoutGame;
-
     const success = game.completed.length;
     const percentage = Math.round(success / 10 * 100);
 
@@ -895,9 +987,7 @@ console.log("THROWIT CHECKOUT LOADED");
             <div class="ti-checkout-history">
               <div>
                 <strong>${result.number}</strong>
-                <div class="ti-checkout-muted">
-                  Checkout completed
-                </div>
+                <div class="ti-checkout-muted">Checkout completed</div>
               </div>
 
               <div style="text-align:right">
@@ -913,13 +1003,11 @@ console.log("THROWIT CHECKOUT LOADED");
             <div class="ti-checkout-history">
               <div>
                 <strong>${result.number}</strong>
-                <div class="ti-checkout-muted">
-                  Not completed
-                </div>
+                <div class="ti-checkout-muted">Not completed</div>
               </div>
 
               <div style="text-align:right">
-                <strong>9 darts</strong>
+                <strong>${result.darts} darts</strong>
                 <div class="ti-checkout-muted">
                   ${result.doubles} double hits
                 </div>
@@ -948,44 +1036,12 @@ console.log("THROWIT CHECKOUT LOADED");
   };
 
   window.throwItCheckoutRegister = checkoutRegister;
+  window.throwItCheckoutRegisterTotal = checkoutRegisterTotal;
+  window.throwItCheckoutSetMode = checkoutSetMode;
   window.throwItCheckoutNext = checkoutNext;
   window.throwItCheckoutBack = checkoutBack;
 
-  // Connect to existing checkout buttons
-  function checkoutBindButtons() {
-    document.querySelectorAll("button, a").forEach(button => {
-      const label = (button.textContent || "")
-        .trim()
-        .toLowerCase();
-
-      if (
-        label === "checkout practice" ||
-        label === "checkout training" ||
-        label === "checkouts"
-      ) {
-        if (button.dataset.throwItCheckoutBound) return;
-
-        button.dataset.throwItCheckoutBound = "true";
-
-        button.addEventListener("click", event => {
-          event.preventDefault();
-          window.throwItCheckoutStart();
-        });
-      }
-    });
-  }
-
   checkoutCreateStyles();
-  checkoutBindButtons();
-
-  const checkoutObserver = new MutationObserver(
-    checkoutBindButtons
-  );
-
-  checkoutObserver.observe(document.body, {
-    childList: true,
-    subtree: true
-  });
 
   console.log("ThrowIt Checkout Challenge ready.");
 
