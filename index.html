@@ -579,12 +579,15 @@
     <h2>Practice</h2>
     <div class="practice-list">
       <button class="practice-row" onclick="showPage('match')">Match</button>
-     <button class="practice-row" type="button" onclick="throwItOpenScoring()">Scoring</button>
-<button class="practice-row" type="button" onclick="throwItOpenDoubles()">Doubles</button>
+      <button class="practice-row" type="button" onclick="throwItOpenScoring()">Scoring</button>
+      <button class="practice-row" type="button" onclick="throwItOpenDoubles()">Doubles</button>
       <button class="practice-row" type="button">Around the Clock - Singles</button>
       <button class="practice-row" type="button">Around the Clock - Doubles</button>
       <button class="practice-row" type="button">Around the Clock - Trebles</button>
-      <button class="practice-row" type="button">Random Checkouts</button>
+
+      <button class="practice-row" type="button" onclick="throwItCheckoutStart()">
+        Random Checkouts
+      </button>
     </div>
   </section>
 
@@ -811,10 +814,7 @@
 
     <div id="dartbotBoardBox" class="dartbot-board-box" hidden>
       <strong id="dartbotStatus">Dartbot is ready.</strong>
-
-      <!-- Shared unbranded ThrowIt dartboard -->
       <div id="dartbotBoardMount" class="dartbot-board"></div>
-
       <p id="dartbotLastThrow">Waiting for Dartbot...</p>
     </div>
 
@@ -928,6 +928,20 @@ appScript.onload = () => {
 
     scoringScript.onload = () => {
       console.log("ThrowIt Scoring loaded.");
+
+      // LOAD CHECKOUT TRAINING AFTER SCORING
+      const checkoutScript = document.createElement("script");
+      checkoutScript.src = "./checkout.js";
+
+      checkoutScript.onload = () => {
+        console.log("ThrowIt Checkout loaded.");
+      };
+
+      checkoutScript.onerror = () => {
+        console.error("Could not load checkout.js.");
+      };
+
+      document.body.appendChild(checkoutScript);
     };
 
     scoringScript.onerror = () => {
@@ -943,6 +957,7 @@ appScript.onload = () => {
 
   document.body.appendChild(secondScript);
 };
+
 appScript.onerror = () => console.error("Could not load script.js.");
 document.body.appendChild(appScript);
 </script>
