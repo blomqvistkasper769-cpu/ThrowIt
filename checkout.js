@@ -156,6 +156,32 @@ console.log("THROWIT CHECKOUT + BULL LOADED");
         font-size: 17px;
       }
 
+      .ti-dart-entry {
+        border: 1px solid rgba(32,217,104,.5);
+        border-radius: 14px;
+        padding: 14px;
+        margin: 15px 0;
+        background: rgba(32,217,104,.07);
+      }
+
+      .ti-dart-list {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin: 12px 0;
+        min-height: 35px;
+      }
+
+      .ti-dart-chip {
+        background: #193b28;
+        border: 1px solid #20d968;
+        color: white;
+        border-radius: 9px;
+        padding: 9px 13px;
+        font-weight: 800;
+      }
+
       .ti-leaderboard {
         width: 100%;
         border-collapse: collapse;
@@ -331,6 +357,7 @@ console.log("THROWIT CHECKOUT + BULL LOADED");
       doublesHit: 0,
       totalDarts: 0,
       totalDoubles: 0,
+      visitDarts: [],
       mode: "darts",
       multiplier: 1,
       finished: false
@@ -347,6 +374,7 @@ console.log("THROWIT CHECKOUT + BULL LOADED");
     game.turnStart = game.remaining;
     game.dartsUsed = 0;
     game.doublesHit = 0;
+    game.visitDarts = [];
     game.mode = "darts";
     game.multiplier = 1;
 
@@ -420,6 +448,10 @@ console.log("THROWIT CHECKOUT + BULL LOADED");
     `;
   }
 
+  // =====================================
+  // INDIVIDUAL DART INPUT
+  // =====================================
+
   function checkoutDartsHTML() {
     const game = checkoutGame;
 
@@ -434,38 +466,87 @@ console.log("THROWIT CHECKOUT + BULL LOADED");
       `;
     }
 
+    const enteredDarts = game.visitDarts.length
+      ? game.visitDarts.map((dart, index) => `
+          <span class="ti-dart-chip">
+            Dart ${index + 1}: ${dart.label}
+          </span>
+        `).join("")
+      : `<span style="color:#aaa">No darts entered yet</span>`;
+
     return `
-      <h3 style="text-align:center">Choose multiplier</h3>
+      <div class="ti-dart-entry">
+        <h3 style="text-align:center;color:#39ff14">
+          ENTER EACH DART
+        </h3>
 
-      <div class="ti-multiplier-row">
-        <button class="ti-button ${game.multiplier === 1 ? "active" : "secondary"}"
-          onclick="window.throwItCheckoutMultiplier(1)">Single</button>
+        <p style="text-align:center">
+          Write one dart at a time, then press Add Dart.
+        </p>
 
-        <button class="ti-button ${game.multiplier === 2 ? "active" : "secondary"}"
-          onclick="window.throwItCheckoutMultiplier(2)">Double</button>
+        <input
+          class="ti-input"
+          id="tiCheckoutDartInput"
+          type="text"
+          placeholder="Example: T20, S20, D10"
+          autocomplete="off"
+          maxlength="8"
+          onkeydown="if(event.key === 'Enter'){event.preventDefault();window.throwItCheckoutRegisterTypedDart();}"
+        >
 
-        <button class="ti-button ${game.multiplier === 3 ? "active" : "secondary"}"
-          onclick="window.throwItCheckoutMultiplier(3)">Triple</button>
+        <button class="ti-button"
+          style="width:100%"
+          onclick="window.throwItCheckoutRegisterTypedDart()">
+          ADD DART
+        </button>
+
+        <p style="text-align:center;font-weight:700">
+          Current visit: ${game.visitDarts.length}/3 darts
+        </p>
+
+        <div class="ti-dart-list">
+          ${enteredDarts}
+        </div>
+
+        <p style="text-align:center;color:#aaa;font-size:13px">
+          Examples: S20 = 20, D20 = 40, T20 = 60,
+          25 = outer bull, BULL = 50, MISS = 0.
+        </p>
       </div>
 
-      <p style="text-align:center">
-        Selected: ${game.multiplier === 1 ? "Single" : game.multiplier === 2 ? "Double" : "Triple"}
-      </p>
+      <details style="margin-top:15px">
+        <summary style="cursor:pointer;color:#39ff14;text-align:center">
+          Or use the buttons instead
+        </summary>
 
-      <div class="ti-number-grid">
-        ${numbers}
-      </div>
+        <h3 style="text-align:center">Choose multiplier</h3>
 
-      <div class="ti-mode-row">
-        <button class="ti-button secondary"
-          onclick="window.throwItCheckoutSpecial(25)">25</button>
+        <div class="ti-multiplier-row">
+          <button class="ti-button ${game.multiplier === 1 ? "active" : "secondary"}"
+            onclick="window.throwItCheckoutMultiplier(1)">Single</button>
 
-        <button class="ti-button secondary"
-          onclick="window.throwItCheckoutSpecial(50)">Bullseye</button>
+          <button class="ti-button ${game.multiplier === 2 ? "active" : "secondary"}"
+            onclick="window.throwItCheckoutMultiplier(2)">Double</button>
 
-        <button class="ti-button secondary"
-          onclick="window.throwItCheckoutSpecial(0)">Miss</button>
-      </div>
+          <button class="ti-button ${game.multiplier === 3 ? "active" : "secondary"}"
+            onclick="window.throwItCheckoutMultiplier(3)">Triple</button>
+        </div>
+
+        <div class="ti-number-grid">
+          ${numbers}
+        </div>
+
+        <div class="ti-mode-row">
+          <button class="ti-button secondary"
+            onclick="window.throwItCheckoutSpecial(25)">25</button>
+
+          <button class="ti-button secondary"
+            onclick="window.throwItCheckoutSpecial(50)">Bullseye</button>
+
+          <button class="ti-button secondary"
+            onclick="window.throwItCheckoutSpecial(0)">Miss</button>
+        </div>
+      </details>
     `;
   }
 
@@ -524,6 +605,78 @@ console.log("THROWIT CHECKOUT + BULL LOADED");
     });
   }
 
+  // Parse a single dart entry such as T20, D16, S5, 25, BULL or MISS.
+  function checkoutRegisterTypedDart() {
+    const game = checkoutGame;
+    const input = document.getElementById("tiCheckoutDartInput");
+
+    if (!game || !input || game.finished) return;
+
+    if (game.totalDarts >= 9) {
+      checkoutMessage("You have used all 9 darts.");
+      return;
+    }
+
+    const value = input.value.trim().toUpperCase().replace(/\s+/g, "");
+
+    if (!value) {
+      checkoutMessage("Enter a dart first.");
+      input.focus();
+      return;
+    }
+
+    let dart = null;
+
+    if (["MISS", "M", "0"].includes(value)) {
+      dart = {
+        score: 0,
+        isDouble: false,
+        label: "MISS"
+      };
+    } else if (["BULL", "DB", "50"].includes(value)) {
+      dart = {
+        score: 50,
+        isDouble: true,
+        label: "BULL"
+      };
+    } else if (value === "25") {
+      dart = {
+        score: 25,
+        isDouble: false,
+        label: "25"
+      };
+    } else {
+      const match = value.match(/^([SDT]?)(\d{1,2})$/);
+
+      if (match) {
+        const multiplierLetter = match[1] || "S";
+        const number = Number(match[2]);
+
+        if (number >= 1 && number <= 20) {
+          const multiplier = {
+            S: 1,
+            D: 2,
+            T: 3
+          }[multiplierLetter];
+
+          dart = {
+            score: number * multiplier,
+            isDouble: multiplier === 2,
+            label: multiplierLetter + number
+          };
+        }
+      }
+    }
+
+    if (!dart) {
+      checkoutMessage("Invalid dart. Try S20, D10, T19, 25, BULL or MISS.");
+      input.focus();
+      return;
+    }
+
+    checkoutProcessDart(dart);
+  }
+
   function checkoutProcessDart(dart) {
     const game = checkoutGame;
     if (!game || game.finished) return;
@@ -531,6 +684,7 @@ console.log("THROWIT CHECKOUT + BULL LOADED");
     if (game.dartsUsed >= 3 || game.totalDarts >= 9) return;
 
     game.dartsUsed++;
+    game.visitDarts.push(dart);
 
     const newRemaining = game.remaining - dart.score;
 
@@ -558,6 +712,7 @@ console.log("THROWIT CHECKOUT + BULL LOADED");
       game.turnStart = game.remaining;
       game.dartsUsed = 0;
       game.doublesHit = 0;
+      game.visitDarts = [];
 
       if (game.totalDarts >= 9) {
         checkoutFinishFailed();
@@ -578,6 +733,7 @@ console.log("THROWIT CHECKOUT + BULL LOADED");
     game.remaining = game.turnStart;
     game.dartsUsed = 0;
     game.doublesHit = 0;
+    game.visitDarts = [];
 
     if (game.totalDarts >= 9) {
       checkoutFinishFailed();
@@ -587,6 +743,10 @@ console.log("THROWIT CHECKOUT + BULL LOADED");
     checkoutRender();
     checkoutMessage(message);
   }
+
+  // =====================================
+  // TOTAL SCORE MODE
+  // =====================================
 
   function checkoutRegisterTotal() {
     const game = checkoutGame;
@@ -622,6 +782,7 @@ console.log("THROWIT CHECKOUT + BULL LOADED");
     game.totalDarts += 3;
     game.dartsUsed = 0;
     game.doublesHit = 0;
+    game.visitDarts = [];
 
     if (game.totalDarts >= 9) {
       checkoutFinishFailed();
@@ -840,8 +1001,8 @@ console.log("THROWIT CHECKOUT + BULL LOADED");
     bullMenuButton.addEventListener("click", openBullPractice);
 
     bullMenuButton.style.marginTop = "12px";
-bullMenuButton.style.marginBottom = "12px";
-exercises.appendChild(bullMenuButton);
+    bullMenuButton.style.marginBottom = "12px";
+    exercises.appendChild(bullMenuButton);
 
     bullPanel = document.createElement("div");
     bullPanel.id = "throwItBullPanel";
@@ -1020,7 +1181,6 @@ exercises.appendChild(bullMenuButton);
       </div>
     `;
 
-    // Reuse the same dartboard renderer as the rest of ThrowIt.
     if (typeof window.createThrowItDartboard === "function") {
       try {
         window.createThrowItDartboard("throwItBullDartboard");
@@ -1120,7 +1280,9 @@ exercises.appendChild(bullMenuButton);
 
   window.throwItCheckoutStart = checkoutStart;
   window.throwItCheckoutRegister = checkoutRegister;
+  window.throwItCheckoutRegisterTypedDart = checkoutRegisterTypedDart;
   window.throwItCheckoutRegisterTotal = checkoutRegisterTotal;
+
   window.throwItCheckoutSetMode = function(mode) {
     if (!checkoutGame) return;
     if (mode !== "total" && mode !== "darts") return;
@@ -1128,6 +1290,7 @@ exercises.appendChild(bullMenuButton);
     checkoutGame.mode = mode;
     checkoutRender();
   };
+
   window.throwItCheckoutMultiplier = checkoutMultiplier;
   window.throwItCheckoutSpecial = checkoutSpecial;
   window.throwItCheckoutConfirmTotal = checkoutConfirmTotal;
