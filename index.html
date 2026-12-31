@@ -10,6 +10,151 @@
   <style>
     [hidden] { display: none !important; }
 
+    /* HEADER */
+    .throwit-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .throwit-brand {
+      min-width: 0;
+    }
+
+    .throwit-brand h1 {
+      margin-bottom: 5px;
+    }
+
+    .throwit-brand p {
+      margin-top: 0;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .small-login-button {
+      padding: 7px 12px;
+      border: 1px solid #20d968;
+      border-radius: 8px;
+      background: transparent;
+      color: white;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .small-login-button:active {
+      background: #173b25;
+    }
+
+    .profile-button {
+      width: 34px;
+      height: 34px;
+      border: 1px solid #20d968;
+      border-radius: 50%;
+      background: #101c14;
+      color: white;
+      font-size: 17px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* LOGIN AND PROFILE */
+    .account-page {
+      max-width: 440px;
+      margin: 25px auto;
+      padding: 22px;
+      border: 1px solid #20d968;
+      border-radius: 15px;
+      background: #101c14;
+      color: white;
+    }
+
+    .account-page h2 {
+      margin-top: 0;
+      color: #20d968;
+    }
+
+    .account-page label {
+      display: block;
+      margin: 15px 0 7px;
+      font-weight: 600;
+    }
+
+    .account-page input {
+      width: 100%;
+      box-sizing: border-box;
+      padding: 12px;
+      border: 1px solid #285337;
+      border-radius: 8px;
+      background: #07100b;
+      color: white;
+      font-size: 15px;
+    }
+
+    .account-main-button {
+      width: 100%;
+      padding: 12px;
+      margin-top: 18px;
+      border: 1px solid #20d968;
+      border-radius: 9px;
+      background: #20d968;
+      color: #07100b;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .account-secondary-button {
+      width: 100%;
+      padding: 11px;
+      margin-top: 10px;
+      border: 1px solid #20d968;
+      border-radius: 9px;
+      background: transparent;
+      color: white;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    .account-message {
+      min-height: 20px;
+      color: #20d968;
+      font-size: 13px;
+      margin-top: 12px;
+    }
+
+    .profile-avatar-large {
+      width: 75px;
+      height: 75px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 15px auto;
+      border: 2px solid #20d968;
+      border-radius: 50%;
+      background: #07100b;
+      font-size: 35px;
+    }
+
+    .profile-information {
+      padding: 12px;
+      margin-top: 15px;
+      border: 1px solid #285337;
+      border-radius: 10px;
+      background: #07100b;
+    }
+
+    .profile-information p {
+      margin: 7px 0;
+    }
+
     .practice-list, .match-list {
       display: flex;
       flex-direction: column;
@@ -89,7 +234,6 @@
     }
 
     /* DARTBOT SELECTION */
-
     .dartbot-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -188,7 +332,6 @@
     }
 
     /* MATCH GAME */
-
     .match-scoreboard {
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -421,7 +564,6 @@
     .match-finish-box h2 { color: #20d968; }
 
     /* SHARED DARTBOARD */
-
     .dartbot-board-box {
       margin: 15px 0;
       padding: 14px;
@@ -458,7 +600,6 @@
     }
 
     /* RANDOM CHECKOUTS PAGE */
-
     #random-checkouts {
       color: white;
     }
@@ -474,15 +615,29 @@
       .match-number-button { padding: 11px 2px; }
       .dartbot-grid { gap: 7px; }
       .dartbot-card { padding: 10px 5px; }
+      .throwit-brand p { font-size: 11px; }
+      .small-login-button { padding: 6px 9px; }
     }
   </style>
 </head>
 
 <body>
 <div class="app">
-  <header>
-    <h1>THROW<span>IT</span></h1>
-    <p>Understand your throw. Improve your game.</p>
+  <header class="throwit-header">
+    <div class="throwit-brand">
+      <h1>THROW<span>IT</span></h1>
+      <p>Understand your throw. Improve your game.</p>
+    </div>
+
+    <div class="header-actions">
+      <button class="small-login-button" onclick="showPage('login')">
+        Log In
+      </button>
+
+      <button class="profile-button" onclick="showPage('profile')" title="Profile">
+        👤
+      </button>
+    </div>
   </header>
 
   <section id="home">
@@ -511,6 +666,61 @@
         <p>Practise and build consistency.</p>
       </button>
     </main>
+  </section>
+
+  <!-- LOGIN PAGE -->
+  <section id="login" hidden>
+    <button class="back" onclick="showPage('home')">← Back</button>
+
+    <div class="account-page">
+      <h2>Welcome to ThrowIt</h2>
+      <p>Log in to your player profile.</p>
+
+      <label for="loginName">Player name</label>
+      <input id="loginName" type="text" maxlength="30" placeholder="Enter your name">
+
+      <label for="loginEmail">Email</label>
+      <input id="loginEmail" type="email" placeholder="Enter your email">
+
+      <button class="account-main-button" onclick="throwItLogin()">
+        Continue
+      </button>
+
+      <p id="loginMessage" class="account-message"></p>
+
+      <p style="font-size:12px;color:#b7c8bb;">
+        This is a local prototype profile. It does not create an online account yet.
+      </p>
+    </div>
+  </section>
+
+  <!-- PROFILE PAGE -->
+  <section id="profile" hidden>
+    <button class="back" onclick="showPage('home')">← Back</button>
+
+    <div class="account-page" style="text-align:center;">
+      <h2>Player Profile</h2>
+
+      <div class="profile-avatar-large">👤</div>
+
+      <h3 id="profilePlayerName">Guest Player</h3>
+      <p id="profilePlayerEmail" style="color:#b7c8bb;">Not logged in</p>
+
+      <div class="profile-information" style="text-align:left;">
+        <p><strong>Account:</strong> <span id="profileAccountStatus">Guest</span></p>
+        <p><strong>App:</strong> ThrowIt</p>
+      </div>
+
+      <button class="account-main-button" onclick="showPage('login')">
+        Log In / Change Player
+      </button>
+
+      <button class="account-secondary-button" onclick="throwItLogout()">
+        Log Out
+      </button>
+
+      <p id="profileMessage" class="account-message"></p>
+    </div>
   </section>
 
   <section id="record" hidden>
@@ -602,7 +812,6 @@
     </div>
   </section>
 
-  <!-- RANDOM CHECKOUTS IS NOW ITS OWN PAGE -->
   <section id="random-checkouts" hidden>
     <button class="back" onclick="showPage('exercises')">← Back</button>
     <h2>Random Checkouts</h2>
@@ -920,6 +1129,87 @@
 </div>
 
 <script>
+/* SIMPLE LOCAL THROWIT PROFILE */
+
+function throwItUpdateProfile() {
+  let profile = null;
+
+  try {
+    profile = JSON.parse(localStorage.getItem("throwItProfile"));
+  } catch (error) {
+    profile = null;
+  }
+
+  const nameElement = document.getElementById("profilePlayerName");
+  const emailElement = document.getElementById("profilePlayerEmail");
+  const statusElement = document.getElementById("profileAccountStatus");
+
+  if (!nameElement || !emailElement || !statusElement) return;
+
+  if (profile && profile.name) {
+    nameElement.textContent = profile.name;
+    emailElement.textContent = profile.email || "No email added";
+    statusElement.textContent = "Local profile";
+  } else {
+    nameElement.textContent = "Guest Player";
+    emailElement.textContent = "Not logged in";
+    statusElement.textContent = "Guest";
+  }
+}
+
+function throwItLogin() {
+  const nameInput = document.getElementById("loginName");
+  const emailInput = document.getElementById("loginEmail");
+  const message = document.getElementById("loginMessage");
+
+  const name = nameInput.value.trim();
+  const email = emailInput.value.trim();
+
+  if (!name) {
+    message.textContent = "Please enter your player name.";
+    return;
+  }
+
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    message.textContent = "Please enter a valid email address.";
+    return;
+  }
+
+  const profile = {
+    name: name,
+    email: email
+  };
+
+  try {
+    localStorage.setItem("throwItProfile", JSON.stringify(profile));
+  } catch (error) {
+    message.textContent = "Could not save your profile on this device.";
+    return;
+  }
+
+  throwItUpdateProfile();
+  showPage("profile");
+}
+
+function throwItLogout() {
+  try {
+    localStorage.removeItem("throwItProfile");
+  } catch (error) {
+    console.error("Could not remove local profile.", error);
+  }
+
+  throwItUpdateProfile();
+
+  const message = document.getElementById("profileMessage");
+  if (message) {
+    message.textContent = "You are now logged out.";
+  }
+}
+
+document.addEventListener("DOMContentLoaded", throwItUpdateProfile);
+
+/* RANDOM CHECKOUTS */
+
 function openRandomCheckouts() {
   showPage("random-checkouts");
 
