@@ -310,6 +310,7 @@ window.ThrowItAICoach = {
     };
   },
 
+  
   getFeedback: function() {
     const analysis = this.analyzeResults();
 
@@ -317,7 +318,10 @@ window.ThrowItAICoach = {
       return {
         message: "Analysis is not available yet.",
         strengths: [],
-        improvements: [],
+        improvements: [
+          "Complete a video analysis first."
+        ],
+        statistics: null,
         score: null
       };
     }
@@ -325,46 +329,83 @@ window.ThrowItAICoach = {
     const strengths = [];
     const improvements = [];
 
-    if (analysis.side) {
-      strengths.push(
-        "Side-view elbow measurements collected."
-      );
+    function evaluateView(name, stats) {
+      if (!stats) {
+        improvements.push(
+          name + ": No reliable arm measurements were collected."
+        );
+        return;
+      }
+
+      if (stats.samples >= 20) {
+        strengths.push(
+          name + ": Good amount of movement data collected."
+        );
+      } else {
+        improvements.push(
+          name + ": More video frames would improve the analysis."
+        );
+      }
+
+      if (stats.averageConfidence !== null) {
+        if (stats.averageConfidence >= 80) {
+          strengths.push(
+            name + ": High pose tracking confidence (" +
+            stats.averageConfidence + "%)."
+          );
+        } else if (stats.averageConfidence < 65) {
+          improvements.push(
+            name + ": Tracking confidence is low. Improve lighting and camera positioning."
+          );
+        }
+      }
+
+      if (stats.angleRange <= 10) {
+        strengths.push(
+          name + ": Elbow angle remained relatively stable."
+        );
+      } else if (stats.angleRange >= 45) {
+        strengths.push(
+          name + ": A noticeable change in elbow angle was detected."
+        );
+      } else {
+        strengths.push(
+          name + ": Moderate elbow movement was detected."
+        );
+      }
     }
 
-    if (analysis.front) {
-      strengths.push(
-        "Front-view elbow measurements collected."
-      );
-    }
+    evaluateView("Side view", analysis.side);
+    evaluateView("Front view", analysis.front);
 
     if (
-      !analysis.phases.side.available &&
-      !analysis.phases.front.available
+      analysis.phases.side.available ||
+      analysis.phases.front.available
     ) {
+      strengths.push(
+        "Arm movement patterns were detected in the video."
+      );
+    } else {
       improvements.push(
-        "More valid frames are needed to identify movement patterns."
+        "More valid frames are needed to identify arm movement patterns."
       );
     }
 
-    if (
-      analysis.side &&
-      analysis.side.averageConfidence !== null
-    ) {
-      strengths.push(
-        "Side-view average tracking confidence: " +
-        analysis.side.averageConfidence + "%."
+    if (!analysis.side && !analysis.front) {
+      improvements.push(
+        "Try recording with your throwing arm clearly visible."
       );
     }
 
-    if (
-      analysis.front &&
-      analysis.front.averageConfidence !== null
-    ) {
-      strengths.push(
-        "Front-view average tracking confidence: " +
-        analysis.front.averageConfidence + "%."
-      );
-    }
+    return {
+      message: "Throw movement analysis completed.",
+      strengths: strengths,
+      improvements: improvements,
+      statistics: analysis,
+      score: null
+    };
+  },
+
 
     return {
       message: "Throw movement analysis completed.",
