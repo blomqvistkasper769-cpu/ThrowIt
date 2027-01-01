@@ -565,3 +565,4 @@ window.ThrowItAICoach = {
 
     return true;
   }
+};
