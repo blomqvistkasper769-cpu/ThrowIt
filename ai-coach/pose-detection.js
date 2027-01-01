@@ -1,5 +1,5 @@
 // THROWIT AI COACH
-// Body pose detection
+// MediaPipe Pose Detection
 
 console.log("ThrowIt Pose Detection initialized.");
 
@@ -9,30 +9,54 @@ window.ThrowItPoseDetection = {
   initialized: false,
 
   async initialize() {
-    console.log("Initializing pose detection...");
-
     try {
-      // MediaPipe initialization will be added here.
+      await window.ThrowItPoseReady;
+
+      const pose = window.ThrowItPose;
+
+      if (!pose) {
+        throw new Error("MediaPipe is unavailable.");
+      }
+
+      const vision = await pose.FilesetResolver.forVisionTasks(
+        "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
+      );
+
+      this.poseLandmarker = await pose.PoseLandmarker.createFromOptions(
+        vision,
+        {
+          baseOptions: {
+            modelAssetPath:
+              "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
+          },
+
+          runningMode: "VIDEO",
+          numPoses: 1
+        }
+      );
 
       this.initialized = true;
 
-      console.log("Pose detection ready.");
+      console.log("ThrowIt Pose Detection ready.");
 
       return true;
 
     } catch (error) {
-      console.error("Pose detection error:", error);
+      console.error("Pose Detection failed:", error);
 
       return false;
     }
   },
 
-  getBodyData() {
-    if (!this.poseLandmarker) {
+  detect(video) {
+    if (!this.initialized || !video) {
       return null;
     }
 
-    return this.poseLandmarker;
+    return this.poseLandmarker.detectForVideo(
+      video,
+      performance.now()
+    );
   }
 
 };
