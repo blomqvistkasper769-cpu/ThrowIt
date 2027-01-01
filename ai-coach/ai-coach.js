@@ -1,39 +1,57 @@
+
 // THROWIT AI COACH
-// Main analysis controller
+// Main Analysis Controller
 
 console.log("ThrowIt AI Coach initialized.");
 
 window.ThrowItAICoach = {
 
   initialized: false,
+  armSide: "right",
+  analysisRunning: false,
 
-  async initialize() {
-  console.log("Initializing ThrowIt AI Coach...");
+  initialize: async function() {
+    console.log("Initializing ThrowIt AI Coach...");
 
-  const poseReady =
-    await window.ThrowItPoseDetection.initialize();
+    if (!window.ThrowItPoseDetection ||
+        !window.ThrowItVideoAnalysis) {
+      console.error("AI Coach modules are missing.");
+      return false;
+    }
 
-  if (!poseReady) {
-    console.error("Pose Detection failed.");
-    return false;
-  }
+    const poseReady =
+      await window.ThrowItPoseDetection.initialize();
 
-  const videoReady =
-    window.ThrowItVideoAnalysis.initialize();
+    if (!poseReady) {
+      console.error("Pose Detection failed.");
+      return false;
+    }
 
-  if (!videoReady) {
-    console.error("Video Analysis failed.");
-    return false;
-  }
+    const videoReady =
+      window.ThrowItVideoAnalysis.initialize();
 
-  this.initialized = true;
+    if (!videoReady) {
+      console.error("Video Analysis failed.");
+      return false;
+    }
 
-  console.log("ThrowIt AI Coach ready.");
+    this.initialized = true;
 
-  return true;
-},
+    console.log("ThrowIt AI Coach ready.");
 
-  analyze() {
+    return true;
+  },
+
+  setArmSide: function(side) {
+    if (side !== "left" && side !== "right") {
+      return false;
+    }
+
+    this.armSide = side;
+    return true;
+  },
+
+  analyze: function() {
     if (!this.initialized) {
       console.error("AI Coach is not initialized.");
       return null;
@@ -43,19 +61,135 @@ window.ThrowItAICoach = {
       window.ThrowItVideoAnalysis.getVideoStatus();
 
     return {
-      status: "preparing",
+      status: "ready",
       videos: videoStatus,
-      message: "Ready to collect dart throwing data."
+      message: "Ready to analyze throwing technique."
     };
   },
 
-  getFeedback() {
+  collectFrame: function() {
+    if (!this.initialized) {
+      return null;
+    }
+
+    const results =
+      window.ThrowItVideoAnalysis.analyzeBothViews(
+        this.armSide
+      );
+
+    window.ThrowItVideoAnalysis.saveFrameResults(results);
+
+    return results;
+  },
+
+  resetAnalysis: function() {
+    window.ThrowItVideoAnalysis.resetResults();
+
+    this.analysisRunning = false;
+
+    console.log("ThrowIt analysis reset.");
+
+    return true;
+  },
+
+  calculateStatistics: function(frames) {
+    if (!frames || frames.length === 0) {
+      return null;
+    }
+
+    const angles = frames
+      .map(frame => frame.arm?.elbowAngle)
+      .filter(angle =>
+        typeof angle === "number" &&
+        Number.isFinite(angle)
+      );
+
+    if (angles.length === 0) {
+      return null;
+    }
+
+    const average =
+      angles.reduce((sum, angle) => sum + angle, 0) /
+      angles.length;
+
+    const minimum = Math.min(...angles);
+    const maximum = Math.max(...angles);
+
     return {
-      strengths: [],
-      improvements: [],
-      exercises: [],
+      samples: angles.length,
+      averageAngle: Math.round(average),
+      minimumAngle: minimum,
+      maximumAngle: maximum,
+      angleRange: maximum - minimum
+    };
+  },
+
+  analyzeResults: function() {
+    if (!this.initialized) {
+      return null;
+    }
+
+    const results =
+      window.ThrowItVideoAnalysis.getAnalysisResults();
+
+    const sideStatistics =
+      this.calculateStatistics(results.side);
+
+    const frontStatistics =
+      this.calculateStatistics(results.front);
+
+    return {
+      side: sideStatistics,
+      front: frontStatistics,
+      totalFrames:
+        results.totalSideFrames +
+        results.totalFrontFrames,
+
+      status: "completed"
+    };
+  },
+
+  getFeedback: function() {
+    const analysis = this.analyzeResults();
+
+    if (!analysis) {
+      return {
+        message: "Analysis is not available yet.",
+        strengths: [],
+        improvements: [],
+        score: null
+      };
+    }
+
+    const strengths = [];
+    const improvements = [];
+
+    if (analysis.side) {
+      strengths.push(
+        "Side-view elbow measurements collected."
+      );
+    }
+
+    if (analysis.front) {
+      strengths.push(
+        "Front-view elbow measurements collected."
+      );
+    }
+
+    if (!analysis.side || !analysis.front) {
+      improvements.push(
+        "More video measurements are needed from both views."
+      );
+    }
+
+    return {
+      message: "Throw measurements collected successfully.",
+      strengths: strengths,
+      improvements: improvements,
+      statistics: analysis,
       score: null
     };
   }
 
 };
+
