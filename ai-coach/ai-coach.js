@@ -1,5 +1,6 @@
-// THROWIT AI COACH
-// Main Analysis Controller + Throw Phase Detection
+
+ // THROWIT AI COACH
+// Improved Movement Analysis
 
 console.log("ThrowIt AI Coach initialized.");
 
@@ -8,12 +9,15 @@ window.ThrowItAICoach = {
   initialized: false,
   armSide: "right",
   analysisRunning: false,
+  minimumConfidence: 50,
 
   initialize: async function() {
     console.log("Initializing ThrowIt AI Coach...");
 
-    if (!window.ThrowItPoseDetection ||
-        !window.ThrowItVideoAnalysis) {
+    if (
+      !window.ThrowItPoseDetection ||
+      !window.ThrowItVideoAnalysis
+    ) {
       console.error("AI Coach modules are missing.");
       return false;
     }
@@ -88,57 +92,109 @@ window.ThrowItAICoach = {
     return true;
   },
 
+  getValidFrames: function(frames) {
+    if (!Array.isArray(frames)) {
+      return [];
+    }
+
+    return frames
+      .filter(frame => {
+        const angle = frame.arm?.elbowAngle;
+        const confidence = frame.arm?.confidence;
+
+        return (
+          typeof angle === "number" &&
+          Number.isFinite(angle) &&
+          (
+            typeof confidence !== "number" ||
+            confidence >= this.minimumConfidence
+          )
+        );
+      })
+      .sort((a, b) => a.time - b.time);
+  },
+
   calculateStatistics: function(frames) {
-    if (!frames || frames.length === 0) {
+    const validFrames = this.getValidFrames(frames);
+
+    if (validFrames.length === 0) {
       return null;
     }
 
-    const angles = frames
-      .map(frame => frame.arm?.elbowAngle)
-      .filter(angle =>
-        typeof angle === "number" &&
-        Number.isFinite(angle)
-      );
-
-    if (angles.length === 0) {
-      return null;
-    }
+    const angles = validFrames.map(
+      frame => frame.arm.elbowAngle
+    );
 
     const average =
       angles.reduce((sum, angle) => sum + angle, 0) /
       angles.length;
+
+    const confidenceValues = validFrames
+      .map(frame => frame.arm.confidence)
+      .filter(value =>
+        typeof value === "number" &&
+        Number.isFinite(value)
+      );
+
+    const averageConfidence =
+      confidenceValues.length > 0
+        ? Math.round(
+            confidenceValues.reduce(
+              (sum, value) => sum + value,
+              0
+            ) / confidenceValues.length
+          )
+        : null;
 
     return {
       samples: angles.length,
       averageAngle: Math.round(average),
       minimumAngle: Math.min(...angles),
       maximumAngle: Math.max(...angles),
-      angleRange: Math.max(...angles) - Math.min(...angles)
+      angleRange: Math.max(...angles) - Math.min(...angles),
+      averageConfidence: averageConfidence
     };
   },
 
+  smoothAngles: function(samples, windowSize = 3) {
+    return samples.map((sample, index) => {
+      const start = Math.max(
+        0,
+        index - Math.floor(windowSize / 2)
+      );
+
+      const end = Math.min(
+        samples.length,
+        index + Math.ceil(windowSize / 2)
+      );
+
+      const nearby = samples.slice(start, end);
+
+      const average =
+        nearby.reduce(
+          (sum, item) => sum + item.arm.elbowAngle,
+          0
+        ) / nearby.length;
+
+      return {
+        ...sample,
+        smoothedAngle: average
+      };
+    });
+  },
+
   detectThrowPhases: function(frames) {
-    if (!frames || frames.length < 3) {
+    const validFrames = this.getValidFrames(frames);
+
+    if (validFrames.length < 3) {
       return {
         available: false,
-        message: "More video frames are needed.",
+        message: "More valid video frames are needed.",
         phases: []
       };
     }
 
-    const samples = frames
-      .filter(frame =>
-        typeof frame.arm?.elbowAngle === "number"
-      )
-      .sort((a, b) => a.time - b.time);
-
-    if (samples.length < 3) {
-      return {
-        available: false,
-        message: "Not enough valid arm measurements.",
-        phases: []
-      };
-    }
+    const samples = this.smoothAngles(validFrames, 3);
 
     const movements = [];
 
@@ -146,15 +202,25 @@ window.ThrowItAICoach = {
       const previous = samples[i - 1];
       const current = samples[i];
 
-      const change =
-        current.arm.elbowAngle -
-        previous.arm.elbowAngle;
+      const timeDifference =
+        current.time - previous.time;
+
+      if (timeDifference <= 0) {
+        continue;
+      }
+
+      const angleChange =
+        current.smoothedAngle -
+        previous.smoothedAngle;
+
+      const velocity =
+        angleChange / timeDifference;
 
       let movement = "stable";
 
-      if (change > 3) {
+      if (angleChange > 3) {
         movement = "angle-increasing";
-      } else if (change < -3) {
+      } else if (angleChange < -3) {
         movement = "angle-decreasing";
       }
 
@@ -162,8 +228,17 @@ window.ThrowItAICoach = {
         start: previous.time,
         end: current.time,
         movement: movement,
-        angleChange: Math.round(change)
+        angleChange: Math.round(angleChange),
+        velocity: Math.round(velocity)
       });
+    }
+
+    if (movements.length === 0) {
+      return {
+        available: false,
+        message: "Not enough movement data.",
+        phases: []
+      };
     }
 
     const phases = [];
@@ -174,12 +249,19 @@ window.ThrowItAICoach = {
       if (last && last.movement === item.movement) {
         last.end = item.end;
         last.samples++;
+        last.totalAngleChange += item.angleChange;
+        last.maxVelocity = Math.max(
+          last.maxVelocity,
+          Math.abs(item.velocity)
+        );
       } else {
         phases.push({
           movement: item.movement,
           start: item.start,
           end: item.end,
-          samples: 1
+          samples: 1,
+          totalAngleChange: item.angleChange,
+          maxVelocity: Math.abs(item.velocity)
         });
       }
     });
@@ -264,6 +346,26 @@ window.ThrowItAICoach = {
       );
     }
 
+    if (
+      analysis.side &&
+      analysis.side.averageConfidence !== null
+    ) {
+      strengths.push(
+        "Side-view average tracking confidence: " +
+        analysis.side.averageConfidence + "%."
+      );
+    }
+
+    if (
+      analysis.front &&
+      analysis.front.averageConfidence !== null
+    ) {
+      strengths.push(
+        "Front-view average tracking confidence: " +
+        analysis.front.averageConfidence + "%."
+      );
+    }
+
     return {
       message: "Throw movement analysis completed.",
       strengths: strengths,
@@ -282,7 +384,8 @@ window.ThrowItAICoach = {
 
     const analysis = feedback.statistics;
 
-    const panel = document.getElementById("throwItResults");
+    const panel =
+      document.getElementById("throwItResults");
 
     if (!panel) {
       console.error("Results panel not found.");
@@ -290,32 +393,44 @@ window.ThrowItAICoach = {
     }
 
     function showStatistics(prefix, stats) {
-      const average = document.getElementById(prefix + "AverageAngle");
-      const minimum = document.getElementById(prefix + "MinAngle");
-      const maximum = document.getElementById(prefix + "MaxAngle");
-      const frames = document.getElementById(prefix + "FrameCount");
+      const average =
+        document.getElementById(prefix + "AverageAngle");
+
+      const minimum =
+        document.getElementById(prefix + "MinAngle");
+
+      const maximum =
+        document.getElementById(prefix + "MaxAngle");
+
+      const frames =
+        document.getElementById(prefix + "FrameCount");
 
       if (average) {
-        average.textContent = stats ? stats.averageAngle + "°" : "--°";
+        average.textContent =
+          stats ? stats.averageAngle + "°" : "--°";
       }
 
       if (minimum) {
-        minimum.textContent = stats ? stats.minimumAngle : "--";
+        minimum.textContent =
+          stats ? stats.minimumAngle : "--";
       }
 
       if (maximum) {
-        maximum.textContent = stats ? stats.maximumAngle : "--";
+        maximum.textContent =
+          stats ? stats.maximumAngle : "--";
       }
 
       if (frames) {
-        frames.textContent = stats ? stats.samples : "0";
+        frames.textContent =
+          stats ? stats.samples : "0";
       }
     }
 
     showStatistics("side", analysis.side);
     showStatistics("front", analysis.front);
 
-    const phaseBox = document.getElementById("throwPhases");
+    const phaseBox =
+      document.getElementById("throwPhases");
 
     if (phaseBox) {
       let phaseText = "";
@@ -331,34 +446,53 @@ window.ThrowItAICoach = {
         }
 
         result.phases.forEach(phase => {
-          const movement = phase.movement
-            .replace("angle-increasing", "Arm angle increasing")
-            .replace("angle-decreasing", "Arm angle decreasing")
-            .replace("stable", "Arm angle stable");
+          let movement = "Arm angle stable";
+
+          if (phase.movement === "angle-increasing") {
+            movement = "Elbow extending";
+          }
+
+          if (phase.movement === "angle-decreasing") {
+            movement = "Elbow flexing";
+          }
 
           phaseText +=
             movement +
-            " (" + phase.start.toFixed(2) +
-            "s - " + phase.end.toFixed(2) + "s)\n";
-        });
+            " (" +
+            phase.start.toFixed(2) +
+            "s - " +
+            phase.end.toFixed(2) +
+            "s)\n";
 
-        phaseText += "\n";
+          phaseText +=
+            "Angle change: " +
+            phase.totalAngleChange +
+            " degrees\n";
+
+          phaseText +=
+            "Maximum change speed: " +
+            phase.maxVelocity +
+            " degrees/second\n\n";
+        });
       });
 
       phaseBox.textContent = phaseText;
     }
 
-    const feedbackBox = document.getElementById("throwFeedback");
+    const feedbackBox =
+      document.getElementById("throwFeedback");
 
     if (feedbackBox) {
-      let feedbackText = feedback.message + "\n\n";
+      let feedbackText =
+        feedback.message + "\n\n";
 
       feedback.strengths.forEach(item => {
         feedbackText += "✓ " + item + "\n";
       });
 
       feedback.improvements.forEach(item => {
-        feedbackText += "\nImprovement: " + item;
+        feedbackText +=
+          "\nImprovement: " + item;
       });
 
       feedbackBox.textContent = feedbackText;
