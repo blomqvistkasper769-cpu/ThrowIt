@@ -1145,6 +1145,7 @@ function openRandomCheckouts() {
 
 /* THROWIT ANALYSIS */
 
+
 async function startAnalysis(type) {
   const message = document.getElementById("analysisMessage");
 
@@ -1171,16 +1172,67 @@ async function startAnalysis(type) {
     return;
   }
 
-  message.textContent = "Preparing analysis...";
+  message.textContent =
+    "Starting video analysis... Please wait.";
 
   window.ThrowItAICoach.resetAnalysis();
 
-  if (type === "full") {
+  try {
+    const result =
+      await window.ThrowItVideoAnalysis.analyzeUploadedVideos(
+        type,
+        window.ThrowItAICoach.armSide
+      );
+
+    if (!result.success) {
+      message.textContent =
+        result.message || "Analysis could not be completed.";
+      return;
+    }
+
+    const feedback =
+      window.ThrowItAICoach.getFeedback();
+
+    const statistics = feedback.statistics;
+
+    let output = "Analysis completed!\n\n";
+
+    if (statistics.side) {
+      output +=
+        "Side view: " +
+        statistics.side.samples +
+        " frames analyzed.\n";
+
+      output +=
+        "Average elbow angle: " +
+        statistics.side.averageAngle +
+        " degrees.\n\n";
+    }
+
+    if (statistics.front) {
+      output +=
+        "Front view: " +
+        statistics.front.samples +
+        " frames analyzed.\n";
+
+      output +=
+        "Average elbow angle: " +
+        statistics.front.averageAngle +
+        " degrees.\n\n";
+    }
+
+    output +=
+      "Measurements collected successfully.";
+
+    message.textContent = output;
+
+    console.log("ThrowIt analysis results:", feedback);
+
+  } catch (error) {
+    console.error("ThrowIt analysis error:", error);
+
     message.textContent =
-      "Both videos are ready for analysis.";
-  } else {
-    message.textContent =
-      "Single video is ready for analysis.";
+      "Something went wrong during analysis.";
   }
 }
 
