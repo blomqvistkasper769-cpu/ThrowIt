@@ -748,6 +748,46 @@
       <p id="analysisMessage" class="note"></p>
     </div>
 
+<div id="throwItResults" class="ai-coach-results" hidden>
+
+  <h2>ThrowIt Analysis Results</h2>
+
+  <p>Your throwing technique measurements</p>
+
+  <div class="ai-coach-result-grid">
+
+    <div class="ai-coach-result-card">
+      <h3>Side View</h3>
+      <p>Average elbow angle</p>
+      <strong id="sideAverageAngle">--°</strong>
+      <p>Minimum: <span id="sideMinAngle">--</span>°</p>
+      <p>Maximum: <span id="sideMaxAngle">--</span>°</p>
+      <p>Frames: <span id="sideFrameCount">0</span></p>
+    </div>
+
+    <div class="ai-coach-result-card">
+      <h3>Front View</h3>
+      <p>Average elbow angle</p>
+      <strong id="frontAverageAngle">--°</strong>
+      <p>Minimum: <span id="frontMinAngle">--</span>°</p>
+      <p>Maximum: <span id="frontMaxAngle">--</span>°</p>
+      <p>Frames: <span id="frontFrameCount">0</span></p>
+    </div>
+
+  </div>
+
+  <h3>Throw Movement</h3>
+  <div id="throwPhases">
+    Waiting for analysis...
+  </div>
+
+  <h3>AI Coach Feedback</h3>
+  <div id="throwFeedback">
+    Your feedback will appear here.
+  </div>
+
+</div>
+
     <div class="throw-review">
       <h3>Detected throws</h3>
       <p>Review the possible throws found in your video.</p>
