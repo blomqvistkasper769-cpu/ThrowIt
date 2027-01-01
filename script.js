@@ -775,30 +775,97 @@ previewVideo("sideVideo", "sidePreview");
 previewVideo("frontVideo", "frontPreview");
 
 // =====================================
-// START ANALYSIS
+// START ANALYSIS - AI COACH
 // =====================================
 
-window.startAnalysis = function(type) {
-  const side = document.getElementById("sideVideo");
-  const front = document.getElementById("frontVideo");
+window.startAnalysis = async function(type) {
   const message = document.getElementById("analysisMessage");
 
-  if (!side || !front || !message) return;
-
-  const hasSide = side.files && side.files.length > 0;
-  const hasFront = front.files && front.files.length > 0;
-
-  if (type === "full" && (!hasSide || !hasFront)) {
-    message.textContent = "Please upload both videos.";
+  if (!window.ThrowItAICoach ||
+      !window.ThrowItAICoach.initialized) {
+    message.textContent =
+      "AI Coach is not ready. Please try again.";
     return;
   }
 
-  if (type === "single" && !hasSide && !hasFront) {
-    message.textContent = "Please upload at least one video.";
+  const status = window.ThrowItVideoAnalysis.getVideoStatus();
+
+  if (!status.sideReady && !status.frontReady) {
+    message.textContent = "Please upload a video first.";
     return;
   }
 
-  message.textContent = "Video ready for analysis!";
+  if (type === "full" &&
+      (!status.sideReady || !status.frontReady)) {
+    message.textContent = "Full analysis requires both videos.";
+    return;
+  }
+
+  message.textContent = "Starting AI analysis... Please wait.";
+
+  window.ThrowItAICoach.resetAnalysis();
+
+  try {
+    const result =
+      await window.ThrowItVideoAnalysis.analyzeUploadedVideos(
+        type,
+        window.ThrowItAICoach.armSide
+      );
+
+    if (!result.success) {
+      message.textContent =
+        result.message ||
+        result.side?.message ||
+        result.front?.message ||
+        "Analysis could not be completed.";
+      return;
+    }
+
+    const displayed = window.ThrowItAICoach.displayResults();
+
+    if (!displayed) {
+      message.textContent =
+        "No body movement could be detected. Try another video.";
+      return;
+    }
+
+    const feedback = window.ThrowItAICoach.getFeedback();
+    const statistics = feedback.statistics;
+
+    let output = "Analysis completed!\n\n";
+
+    if (statistics.side) {
+      output +=
+        "Side view: " + statistics.side.samples +
+        " frames analyzed.\n";
+
+      output +=
+        "Average elbow angle: " +
+        statistics.side.averageAngle + " degrees.\n\n";
+    }
+
+    if (statistics.front) {
+      output +=
+        "Front view: " + statistics.front.samples +
+        " frames analyzed.\n";
+
+      output +=
+        "Average elbow angle: " +
+        statistics.front.averageAngle + " degrees.\n\n";
+    }
+
+    output += "Measurements collected successfully.";
+
+    message.textContent = output;
+
+    console.log("ThrowIt analysis results:", feedback);
+
+  } catch (error) {
+    console.error("ThrowIt analysis error:", error);
+
+    message.textContent =
+      "Analysis failed: " + error.message;
+  }
 };
 
 // =====================================
