@@ -1230,8 +1230,17 @@ async function startAnalysis(type) {
       return;
     }
 
-    const feedback =
-      window.ThrowItAICoach.getFeedback();
+    const displayed =
+  window.ThrowItAICoach.displayResults();
+
+if (!displayed) {
+  message.textContent =
+    "Analysis completed, but results could not be displayed.";
+  return;
+}
+
+const feedback =
+  window.ThrowItAICoach.getFeedback();
 
     const statistics = feedback.statistics;
 
