@@ -1,6 +1,6 @@
 
 // THROWIT AI COACH
-// Main Analysis Controller
+// Main Analysis Controller + Throw Phase Detection
 
 console.log("ThrowIt AI Coach initialized.");
 
@@ -57,12 +57,9 @@ window.ThrowItAICoach = {
       return null;
     }
 
-    const videoStatus =
-      window.ThrowItVideoAnalysis.getVideoStatus();
-
     return {
       status: "ready",
-      videos: videoStatus,
+      videos: window.ThrowItVideoAnalysis.getVideoStatus(),
       message: "Ready to analyze throwing technique."
     };
   },
@@ -112,15 +109,86 @@ window.ThrowItAICoach = {
       angles.reduce((sum, angle) => sum + angle, 0) /
       angles.length;
 
-    const minimum = Math.min(...angles);
-    const maximum = Math.max(...angles);
-
     return {
       samples: angles.length,
       averageAngle: Math.round(average),
-      minimumAngle: minimum,
-      maximumAngle: maximum,
-      angleRange: maximum - minimum
+      minimumAngle: Math.min(...angles),
+      maximumAngle: Math.max(...angles),
+      angleRange: Math.max(...angles) - Math.min(...angles)
+    };
+  },
+
+  detectThrowPhases: function(frames) {
+    if (!frames || frames.length < 3) {
+      return {
+        available: false,
+        message: "More video frames are needed.",
+        phases: []
+      };
+    }
+
+    const samples = frames
+      .filter(frame =>
+        typeof frame.arm?.elbowAngle === "number"
+      )
+      .sort((a, b) => a.time - b.time);
+
+    if (samples.length < 3) {
+      return {
+        available: false,
+        message: "Not enough valid arm measurements.",
+        phases: []
+      };
+    }
+
+    const movements = [];
+
+    for (let i = 1; i < samples.length; i++) {
+      const previous = samples[i - 1];
+      const current = samples[i];
+
+      const change =
+        current.arm.elbowAngle -
+        previous.arm.elbowAngle;
+
+      let movement = "stable";
+
+      if (change > 3) {
+        movement = "angle-increasing";
+      } else if (change < -3) {
+        movement = "angle-decreasing";
+      }
+
+      movements.push({
+        start: previous.time,
+        end: current.time,
+        movement: movement,
+        angleChange: Math.round(change)
+      });
+    }
+
+    const phases = [];
+
+    movements.forEach(item => {
+      const last = phases[phases.length - 1];
+
+      if (last && last.movement === item.movement) {
+        last.end = item.end;
+        last.samples++;
+      } else {
+        phases.push({
+          movement: item.movement,
+          start: item.start,
+          end: item.end,
+          samples: 1
+        });
+      }
+    });
+
+    return {
+      available: true,
+      message: "Arm movement patterns detected.",
+      phases: phases
     };
   },
 
@@ -138,9 +206,21 @@ window.ThrowItAICoach = {
     const frontStatistics =
       this.calculateStatistics(results.front);
 
+    const sidePhases =
+      this.detectThrowPhases(results.side);
+
+    const frontPhases =
+      this.detectThrowPhases(results.front);
+
     return {
       side: sideStatistics,
       front: frontStatistics,
+
+      phases: {
+        side: sidePhases,
+        front: frontPhases
+      },
+
       totalFrames:
         results.totalSideFrames +
         results.totalFrontFrames,
@@ -178,12 +258,21 @@ window.ThrowItAICoach = {
 
     if (!analysis.side || !analysis.front) {
       improvements.push(
-        "More video measurements are needed from both views."
+        "Measurements from both camera views are needed for a fuller analysis."
+      );
+    }
+
+    if (
+      !analysis.phases.side.available &&
+      !analysis.phases.front.available
+    ) {
+      improvements.push(
+        "More valid frames are needed to identify movement patterns."
       );
     }
 
     return {
-      message: "Throw measurements collected successfully.",
+      message: "Throw movement analysis completed.",
       strengths: strengths,
       improvements: improvements,
       statistics: analysis,
@@ -192,4 +281,3 @@ window.ThrowItAICoach = {
   }
 
 };
-
