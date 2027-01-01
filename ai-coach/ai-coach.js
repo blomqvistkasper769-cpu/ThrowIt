@@ -7,22 +7,31 @@ window.ThrowItAICoach = {
 
   initialized: false,
 
-  initialize() {
-    console.log("Initializing ThrowIt AI Coach...");
+  async initialize() {
+  console.log("Initializing ThrowIt AI Coach...");
 
-    const videoReady = window.ThrowItVideoAnalysis?.initialize();
+  const poseReady =
+    await window.ThrowItPoseDetection.initialize();
 
-    if (!videoReady) {
-      console.error("Video analysis could not initialize.");
-      return false;
-    }
+  if (!poseReady) {
+    console.error("Pose Detection failed.");
+    return false;
+  }
 
-    this.initialized = true;
+  const videoReady =
+    window.ThrowItVideoAnalysis.initialize();
 
-    console.log("ThrowIt AI Coach ready.");
+  if (!videoReady) {
+    console.error("Video Analysis failed.");
+    return false;
+  }
 
-    return true;
-  },
+  this.initialized = true;
+
+  console.log("ThrowIt AI Coach ready.");
+
+  return true;
+},
 
   analyze() {
     if (!this.initialized) {
