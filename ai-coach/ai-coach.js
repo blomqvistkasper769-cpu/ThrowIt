@@ -416,6 +416,7 @@ window.ThrowItAICoach = {
     };
   },
 
+ 
   displayResults: function() {
     const feedback = this.getFeedback();
 
@@ -479,14 +480,16 @@ window.ThrowItAICoach = {
       ["side", "front"].forEach(camera => {
         const result = analysis.phases[camera];
 
-        phaseText += camera.toUpperCase() + " VIEW\n";
+        phaseText +=
+          camera.toUpperCase() + " CAMERA\n";
 
         if (!result.available) {
-          phaseText += result.message + "\n\n";
+          phaseText +=
+            result.message + "\n\n";
           return;
         }
 
-        result.phases.forEach(phase => {
+        result.phases.forEach((phase, index) => {
           let movement = "Arm angle stable";
 
           if (phase.movement === "angle-increasing") {
@@ -498,12 +501,15 @@ window.ThrowItAICoach = {
           }
 
           phaseText +=
-            movement +
-            " (" +
+            "Movement " + (index + 1) + ": " +
+            movement + "\n";
+
+          phaseText +=
+            "Time: " +
             phase.start.toFixed(2) +
             "s - " +
             phase.end.toFixed(2) +
-            "s)\n";
+            "s\n";
 
           phaseText +=
             "Angle change: " +
@@ -511,7 +517,7 @@ window.ThrowItAICoach = {
             " degrees\n";
 
           phaseText +=
-            "Maximum change speed: " +
+            "Maximum movement speed: " +
             phase.maxVelocity +
             " degrees/second\n\n";
         });
@@ -525,16 +531,32 @@ window.ThrowItAICoach = {
 
     if (feedbackBox) {
       let feedbackText =
+        "THROWIT COACH ANALYSIS\n\n";
+
+      feedbackText +=
         feedback.message + "\n\n";
 
-      feedback.strengths.forEach(item => {
-        feedbackText += "✓ " + item + "\n";
-      });
+      feedbackText += "STRENGTHS\n";
 
-      feedback.improvements.forEach(item => {
+      if (feedback.strengths.length === 0) {
         feedbackText +=
-          "\nImprovement: " + item;
-      });
+          "No clear strengths identified yet.\n";
+      } else {
+        feedback.strengths.forEach(item => {
+          feedbackText += "✓ " + item + "\n";
+        });
+      }
+
+      feedbackText += "\nAREAS TO IMPROVE\n";
+
+      if (feedback.improvements.length === 0) {
+        feedbackText +=
+          "No specific improvements identified.\n";
+      } else {
+        feedback.improvements.forEach(item => {
+          feedbackText += "• " + item + "\n";
+        });
+      }
 
       feedbackBox.textContent = feedbackText;
     }
@@ -543,5 +565,3 @@ window.ThrowItAICoach = {
 
     return true;
   }
-
-};
