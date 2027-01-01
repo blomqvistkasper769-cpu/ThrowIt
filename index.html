@@ -1200,6 +1200,14 @@ async function startThrowIt() {
     } else {
       console.error("throwItAuthInit was not found in auth.js.");
     }
+    await loadScript("./ai-coach/pose-detection.js");
+console.log("ThrowIt Pose Detection loaded.");
+
+await loadScript("./ai-coach/video-analysis.js");
+console.log("ThrowIt Video Analysis loaded.");
+
+await loadScript("./ai-coach/ai-coach.js");
+console.log("ThrowIt AI Coach loaded.");
   } catch (error) {
     console.error("ThrowIt loading error:", error);
   }
