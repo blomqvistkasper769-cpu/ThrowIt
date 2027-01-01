@@ -1,6 +1,6 @@
 
 // THROWIT VIDEO ANALYSIS
-// Automatic Video Frame Analysis
+// Improved Automatic Video Frame Analysis
 
 console.log("ThrowIt Video Analysis initialized.");
 
@@ -13,6 +13,7 @@ window.ThrowItVideoAnalysis = {
   frontResults: [],
 
   analysisCancelled: false,
+  minimumConfidence: 50,
 
   initialize() {
     this.sideVideo = document.getElementById("sidePreview");
@@ -29,8 +30,12 @@ window.ThrowItVideoAnalysis = {
 
   getVideoStatus() {
     return {
-      sideReady: this.sideVideo?.readyState >= 2,
-      frontReady: this.frontVideo?.readyState >= 2,
+      sideReady: !!this.sideVideo &&
+        this.sideVideo.readyState >= 2,
+
+      frontReady: !!this.frontVideo &&
+        this.frontVideo.readyState >= 2,
+
       sideDuration: this.sideVideo?.duration || 0,
       frontDuration: this.frontVideo?.duration || 0
     };
@@ -70,10 +75,20 @@ window.ThrowItVideoAnalysis = {
       return null;
     }
 
+    const confidence = result.arm.confidence;
+
+    if (
+      typeof confidence !== "number" ||
+      confidence < this.minimumConfidence
+    ) {
+      return null;
+    }
+
     return {
       camera: camera,
       time: video.currentTime,
-      arm: result.arm
+      arm: result.arm,
+      confidence: confidence
     };
   },
 
@@ -119,8 +134,33 @@ window.ThrowItVideoAnalysis = {
     return true;
   },
 
+  getAverageConfidence(frames) {
+    if (!frames || frames.length === 0) {
+      return 0;
+    }
+
+    const values = frames
+      .map(frame => frame.confidence)
+      .filter(value =>
+        typeof value === "number" &&
+        Number.isFinite(value)
+      );
+
+    if (values.length === 0) {
+      return 0;
+    }
+
+    const average =
+      values.reduce((sum, value) => sum + value, 0) /
+      values.length;
+
+    return Math.round(average);
+  },
+
   async waitForSeek(video, targetTime) {
-    if (Math.abs(video.currentTime - targetTime) < 0.001) {
+    if (
+      Math.abs(video.currentTime - targetTime) < 0.001
+    ) {
       return true;
     }
 
@@ -129,10 +169,16 @@ window.ThrowItVideoAnalysis = {
 
       const complete = (success) => {
         if (finished) return;
+
         finished = true;
 
         clearTimeout(timeout);
-        video.removeEventListener("seeked", onSeeked);
+
+        video.removeEventListener(
+          "seeked",
+          onSeeked
+        );
+
         resolve(success);
       };
 
@@ -143,11 +189,17 @@ window.ThrowItVideoAnalysis = {
         5000
       );
 
-      video.addEventListener("seeked", onSeeked, {
-        once: true
-      });
+      video.addEventListener(
+        "seeked",
+        onSeeked,
+        { once: true }
+      );
 
-      video.currentTime = targetTime;
+      try {
+        video.currentTime = targetTime;
+      } catch (error) {
+        complete(false);
+      }
     });
   },
 
@@ -164,19 +216,33 @@ window.ThrowItVideoAnalysis = {
       };
     }
 
-    if (!Number.isFinite(video.duration) ||
-        video.duration <= 0) {
+    if (
+      !Number.isFinite(video.duration) ||
+      video.duration <= 0
+    ) {
       return {
         success: false,
         message: "Video duration is unavailable."
       };
     }
 
+    if (
+      typeof interval !== "number" ||
+      interval <= 0
+    ) {
+      return {
+        success: false,
+        message: "Invalid analysis interval."
+      };
+    }
+
     const originalTime = video.currentTime;
+    const duration = video.duration;
+
     video.pause();
 
     const results = [];
-    const duration = video.duration;
+    let framesChecked = 0;
 
     try {
       for (
@@ -188,15 +254,22 @@ window.ThrowItVideoAnalysis = {
           break;
         }
 
+        const targetTime = Math.min(
+          time,
+          duration - 0.001
+        );
+
         const seeked = await this.waitForSeek(
           video,
-          Math.min(time, duration - 0.001)
+          targetTime
         );
 
         if (!seeked) {
           console.warn("Could not seek to:", time);
           continue;
         }
+
+        framesChecked++;
 
         const frame = this.analyzeFrame(
           video,
@@ -219,7 +292,10 @@ window.ThrowItVideoAnalysis = {
         success: true,
         cancelled: this.analysisCancelled,
         camera: camera,
+        framesChecked: framesChecked,
         framesAnalyzed: results.length,
+        averageConfidence:
+          this.getAverageConfidence(results),
         duration: duration
       };
 
@@ -247,7 +323,6 @@ window.ThrowItVideoAnalysis = {
     mode = "full",
     armSide = "right"
   ) {
-    this.analysisCancelled = false;
     this.resetResults();
 
     const status = this.getVideoStatus();
@@ -321,8 +396,15 @@ window.ThrowItVideoAnalysis = {
     return {
       side: this.sideResults,
       front: this.frontResults,
+
       totalSideFrames: this.sideResults.length,
-      totalFrontFrames: this.frontResults.length
+      totalFrontFrames: this.frontResults.length,
+
+      sideConfidence:
+        this.getAverageConfidence(this.sideResults),
+
+      frontConfidence:
+        this.getAverageConfidence(this.frontResults)
     };
   }
 
