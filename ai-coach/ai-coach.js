@@ -434,39 +434,51 @@ window.ThrowItAICoach = {
       return false;
     }
 
-    function showStatistics(prefix, stats) {
-      const average =
-        document.getElementById(prefix + "AverageAngle");
+  
+function showStatistics(prefix, stats) {
+  const average =
+    document.getElementById(prefix + "AverageAngle");
 
-      const minimum =
-        document.getElementById(prefix + "MinAngle");
+  const minimum =
+    document.getElementById(prefix + "MinAngle");
 
-      const maximum =
-        document.getElementById(prefix + "MaxAngle");
+  const maximum =
+    document.getElementById(prefix + "MaxAngle");
 
-      const frames =
-        document.getElementById(prefix + "FrameCount");
+  const frames =
+    document.getElementById(prefix + "FrameCount");
 
-      if (average) {
-        average.textContent =
-          stats ? stats.averageAngle + "°" : "--°";
-      }
+  const confidence =
+    document.getElementById(prefix + "Confidence");
 
-      if (minimum) {
-        minimum.textContent =
-          stats ? stats.minimumAngle : "--";
-      }
+  if (average) {
+    average.textContent =
+      stats ? stats.averageAngle + "°" : "--°";
+  }
 
-      if (maximum) {
-        maximum.textContent =
-          stats ? stats.maximumAngle : "--";
-      }
+  if (minimum) {
+    minimum.textContent =
+      stats ? stats.minimumAngle : "--";
+  }
 
-      if (frames) {
-        frames.textContent =
-          stats ? stats.samples : "0";
-      }
-    }
+  if (maximum) {
+    maximum.textContent =
+      stats ? stats.maximumAngle : "--";
+  }
+
+  if (frames) {
+    frames.textContent =
+      stats ? stats.samples : "0";
+  }
+
+  if (confidence) {
+    confidence.textContent =
+      stats && stats.averageConfidence !== null
+        ? stats.averageConfidence + "%"
+        : "--%";
+  }
+}
+
 
     showStatistics("side", analysis.side);
     showStatistics("front", analysis.front);
