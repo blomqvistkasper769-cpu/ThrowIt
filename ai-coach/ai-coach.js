@@ -1,4 +1,3 @@
-
 // THROWIT AI COACH
 // Main Analysis Controller + Throw Phase Detection
 
@@ -256,12 +255,6 @@ window.ThrowItAICoach = {
       );
     }
 
-    if (!analysis.side || !analysis.front) {
-      improvements.push(
-        "Measurements from both camera views are needed for a fuller analysis."
-      );
-    }
-
     if (
       !analysis.phases.side.available &&
       !analysis.phases.front.available
@@ -278,6 +271,102 @@ window.ThrowItAICoach = {
       statistics: analysis,
       score: null
     };
+  },
+
+  displayResults: function() {
+    const feedback = this.getFeedback();
+
+    if (!feedback.statistics) {
+      return false;
+    }
+
+    const analysis = feedback.statistics;
+
+    const panel = document.getElementById("throwItResults");
+
+    if (!panel) {
+      console.error("Results panel not found.");
+      return false;
+    }
+
+    function showStatistics(prefix, stats) {
+      const average = document.getElementById(prefix + "AverageAngle");
+      const minimum = document.getElementById(prefix + "MinAngle");
+      const maximum = document.getElementById(prefix + "MaxAngle");
+      const frames = document.getElementById(prefix + "FrameCount");
+
+      if (average) {
+        average.textContent = stats ? stats.averageAngle + "°" : "--°";
+      }
+
+      if (minimum) {
+        minimum.textContent = stats ? stats.minimumAngle : "--";
+      }
+
+      if (maximum) {
+        maximum.textContent = stats ? stats.maximumAngle : "--";
+      }
+
+      if (frames) {
+        frames.textContent = stats ? stats.samples : "0";
+      }
+    }
+
+    showStatistics("side", analysis.side);
+    showStatistics("front", analysis.front);
+
+    const phaseBox = document.getElementById("throwPhases");
+
+    if (phaseBox) {
+      let phaseText = "";
+
+      ["side", "front"].forEach(camera => {
+        const result = analysis.phases[camera];
+
+        phaseText += camera.toUpperCase() + " VIEW\n";
+
+        if (!result.available) {
+          phaseText += result.message + "\n\n";
+          return;
+        }
+
+        result.phases.forEach(phase => {
+          const movement = phase.movement
+            .replace("angle-increasing", "Arm angle increasing")
+            .replace("angle-decreasing", "Arm angle decreasing")
+            .replace("stable", "Arm angle stable");
+
+          phaseText +=
+            movement +
+            " (" + phase.start.toFixed(2) +
+            "s - " + phase.end.toFixed(2) + "s)\n";
+        });
+
+        phaseText += "\n";
+      });
+
+      phaseBox.textContent = phaseText;
+    }
+
+    const feedbackBox = document.getElementById("throwFeedback");
+
+    if (feedbackBox) {
+      let feedbackText = feedback.message + "\n\n";
+
+      feedback.strengths.forEach(item => {
+        feedbackText += "✓ " + item + "\n";
+      });
+
+      feedback.improvements.forEach(item => {
+        feedbackText += "\nImprovement: " + item;
+      });
+
+      feedbackBox.textContent = feedbackText;
+    }
+
+    panel.hidden = false;
+
+    return true;
   }
 
 };
