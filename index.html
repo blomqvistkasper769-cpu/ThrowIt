@@ -1209,7 +1209,7 @@ console.log("ThrowIt Video Analysis loaded.");
 
 await loadScript("./ai-coach/ai-coach.js");
 console.log("ThrowIt AI Coach loaded.");
-const aiCoachReady = window.ThrowItAICoach.initialize();
+const aiCoachReady = await window.ThrowItAICoach.initialize();
 
 if (aiCoachReady) {
   console.log("ThrowIt AI Coach is ready!");
