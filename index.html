@@ -1142,6 +1142,48 @@ function openRandomCheckouts() {
     }, 500);
   }
 }
+
+/* THROWIT ANALYSIS */
+
+async function startAnalysis(type) {
+  const message = document.getElementById("analysisMessage");
+
+  if (!window.ThrowItAICoach ||
+      !window.ThrowItAICoach.initialized) {
+    message.textContent =
+      "AI Coach is not ready. Please try again.";
+    return;
+  }
+
+  const status =
+    window.ThrowItVideoAnalysis.getVideoStatus();
+
+  if (!status.sideReady && !status.frontReady) {
+    message.textContent =
+      "Please upload a video before starting analysis.";
+    return;
+  }
+
+  if (type === "full" &&
+      (!status.sideReady || !status.frontReady)) {
+    message.textContent =
+      "Full analysis requires both camera videos.";
+    return;
+  }
+
+  message.textContent = "Preparing analysis...";
+
+  window.ThrowItAICoach.resetAnalysis();
+
+  if (type === "full") {
+    message.textContent =
+      "Both videos are ready for analysis.";
+  } else {
+    message.textContent =
+      "Single video is ready for analysis.";
+  }
+}
+
 </script>
 
 <script type="module">
