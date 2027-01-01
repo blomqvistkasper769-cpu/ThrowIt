@@ -1,6 +1,6 @@
 
- // THROWIT AI COACH
-// Improved Movement Analysis
+// THROWIT AI COACH
+// Movement Analysis and Feedback System
 
 console.log("ThrowIt AI Coach initialized.");
 
@@ -250,6 +250,7 @@ window.ThrowItAICoach = {
         last.end = item.end;
         last.samples++;
         last.totalAngleChange += item.angleChange;
+
         last.maxVelocity = Math.max(
           last.maxVelocity,
           Math.abs(item.velocity)
@@ -310,7 +311,6 @@ window.ThrowItAICoach = {
     };
   },
 
-  
   getFeedback: function() {
     const analysis = this.analyzeResults();
 
@@ -406,17 +406,6 @@ window.ThrowItAICoach = {
     };
   },
 
-
-    return {
-      message: "Throw movement analysis completed.",
-      strengths: strengths,
-      improvements: improvements,
-      statistics: analysis,
-      score: null
-    };
-  },
-
- 
   displayResults: function() {
     const feedback = this.getFeedback();
 
@@ -434,51 +423,49 @@ window.ThrowItAICoach = {
       return false;
     }
 
-  
-function showStatistics(prefix, stats) {
-  const average =
-    document.getElementById(prefix + "AverageAngle");
+    function showStatistics(prefix, stats) {
+      const average =
+        document.getElementById(prefix + "AverageAngle");
 
-  const minimum =
-    document.getElementById(prefix + "MinAngle");
+      const minimum =
+        document.getElementById(prefix + "MinAngle");
 
-  const maximum =
-    document.getElementById(prefix + "MaxAngle");
+      const maximum =
+        document.getElementById(prefix + "MaxAngle");
 
-  const frames =
-    document.getElementById(prefix + "FrameCount");
+      const frames =
+        document.getElementById(prefix + "FrameCount");
 
-  const confidence =
-    document.getElementById(prefix + "Confidence");
+      const confidence =
+        document.getElementById(prefix + "Confidence");
 
-  if (average) {
-    average.textContent =
-      stats ? stats.averageAngle + "°" : "--°";
-  }
+      if (average) {
+        average.textContent =
+          stats ? stats.averageAngle + "°" : "--°";
+      }
 
-  if (minimum) {
-    minimum.textContent =
-      stats ? stats.minimumAngle : "--";
-  }
+      if (minimum) {
+        minimum.textContent =
+          stats ? stats.minimumAngle : "--";
+      }
 
-  if (maximum) {
-    maximum.textContent =
-      stats ? stats.maximumAngle : "--";
-  }
+      if (maximum) {
+        maximum.textContent =
+          stats ? stats.maximumAngle : "--";
+      }
 
-  if (frames) {
-    frames.textContent =
-      stats ? stats.samples : "0";
-  }
+      if (frames) {
+        frames.textContent =
+          stats ? stats.samples : "0";
+      }
 
-  if (confidence) {
-    confidence.textContent =
-      stats && stats.averageConfidence !== null
-        ? stats.averageConfidence + "%"
-        : "--%";
-  }
-}
-
+      if (confidence) {
+        confidence.textContent =
+          stats && stats.averageConfidence !== null
+            ? stats.averageConfidence + "%"
+            : "--%";
+      }
+    }
 
     showStatistics("side", analysis.side);
     showStatistics("front", analysis.front);
@@ -577,4 +564,7 @@ function showStatistics(prefix, stats) {
 
     return true;
   }
+
 };
+
+console.log("ThrowIt AI Coach module loaded.");
