@@ -1,14 +1,17 @@
 
-// THROWIT AI COACH
-// Improved MediaPipe Pose Detection
+// =====================================
+// THROWIT POSE DETECTION V2
+// MediaPipe Body & Arm Tracking
+// =====================================
 
-console.log("ThrowIt Pose Detection initialized.");
+console.log("ThrowIt Pose Detection V2 initialized.");
 
 window.ThrowItPoseDetection = {
 
   poseLandmarker: null,
   initialized: false,
   visibilityThreshold: 0.5,
+  lastTimestamp: -1,
 
   async initialize() {
     try {
@@ -36,6 +39,7 @@ window.ThrowItPoseDetection = {
 
             runningMode: "VIDEO",
             numPoses: 1,
+
             minPoseDetectionConfidence: 0.5,
             minPosePresenceConfidence: 0.5,
             minTrackingConfidence: 0.5
@@ -43,14 +47,17 @@ window.ThrowItPoseDetection = {
         );
 
       this.initialized = true;
+      this.lastTimestamp = -1;
 
-      console.log("ThrowIt Pose Detection ready.");
+      console.log("ThrowIt Pose Detection V2 ready.");
 
       return true;
 
     } catch (error) {
       console.error("Pose Detection failed:", error);
+
       this.initialized = false;
+
       return false;
     }
   },
@@ -66,9 +73,17 @@ window.ThrowItPoseDetection = {
     }
 
     try {
+      let timestamp = Math.round(performance.now());
+
+      if (timestamp <= this.lastTimestamp) {
+        timestamp = this.lastTimestamp + 1;
+      }
+
+      this.lastTimestamp = timestamp;
+
       return this.poseLandmarker.detectForVideo(
         video,
-        performance.now()
+        timestamp
       );
 
     } catch (error) {
@@ -97,6 +112,33 @@ window.ThrowItPoseDetection = {
     return Math.round(degrees);
   },
 
+  getDistance(a, b) {
+    if (!a || !b) {
+      return null;
+    }
+
+    return Math.sqrt(
+      Math.pow(a.x - b.x, 2) +
+      Math.pow(a.y - b.y, 2)
+    );
+  },
+
+  getPointVisibility(point) {
+    if (!point) {
+      return 0;
+    }
+
+    if (typeof point.visibility === "number") {
+      return point.visibility;
+    }
+
+    if (typeof point.presence === "number") {
+      return point.presence;
+    }
+
+    return 1;
+  },
+
   getArmData(results, side = "right") {
     if (
       !results ||
@@ -112,56 +154,54 @@ window.ThrowItPoseDetection = {
       ? {
           shoulder: 11,
           elbow: 13,
-          wrist: 15
+          wrist: 15,
+          hip: 23,
+          oppositeShoulder: 12
         }
       : {
           shoulder: 12,
           elbow: 14,
-          wrist: 16
+          wrist: 16,
+          hip: 24,
+          oppositeShoulder: 11
         };
 
     const shoulder = landmarks[indexes.shoulder];
     const elbow = landmarks[indexes.elbow];
     const wrist = landmarks[indexes.wrist];
+    const hip = landmarks[indexes.hip];
+    const oppositeShoulder =
+      landmarks[indexes.oppositeShoulder];
 
-    if (!shoulder || !elbow || !wrist) {
-      return null;
-    }
-
-    const points = [shoulder, elbow, wrist];
-
-    for (const point of points) {
-      if (
-        !Number.isFinite(point.x) ||
-        !Number.isFinite(point.y)
-      ) {
-        return null;
-      }
-    }
-
-    // Use visibility or presence when available.
-    // Some MediaPipe results do not include visibility.
-    const visibility = points.map(point => {
-      if (typeof point.visibility === "number") {
-        return point.visibility;
-      }
-
-      if (typeof point.presence === "number") {
-        return point.presence;
-      }
-
-      return 1;
-    });
+    const requiredPoints = [
+      shoulder,
+      elbow,
+      wrist
+    ];
 
     if (
-      visibility.some(
-        value => value < this.visibilityThreshold
+      requiredPoints.some(point =>
+        !point ||
+        !Number.isFinite(point.x) ||
+        !Number.isFinite(point.y)
       )
     ) {
       return null;
     }
 
-    const averageVisibility =
+    const visibility = requiredPoints.map(
+      point => this.getPointVisibility(point)
+    );
+
+    if (
+      visibility.some(value =>
+        value < this.visibilityThreshold
+      )
+    ) {
+      return null;
+    }
+
+    const confidence =
       visibility.reduce(
         (sum, value) => sum + value,
         0
@@ -172,6 +212,26 @@ window.ThrowItPoseDetection = {
       elbow,
       wrist
     );
+
+    const shoulderAngle =
+      hip &&
+      this.getPointVisibility(hip) >=
+        this.visibilityThreshold
+        ? this.getAngle(hip, shoulder, elbow)
+        : null;
+
+    const shoulderWidth =
+      oppositeShoulder &&
+      this.getPointVisibility(oppositeShoulder) >=
+        this.visibilityThreshold
+        ? this.getDistance(
+            shoulder,
+            oppositeShoulder
+          )
+        : null;
+
+    const armExtension =
+      this.getDistance(shoulder, wrist);
 
     if (elbowAngle === null) {
       return null;
@@ -200,9 +260,16 @@ window.ThrowItPoseDetection = {
 
       elbowAngle: elbowAngle,
 
-      confidence: Math.round(
-        averageVisibility * 100
-      )
+      shoulderAngle: shoulderAngle,
+
+      shoulderWidth: shoulderWidth,
+
+      armExtension: armExtension,
+
+      wristDistanceFromShoulder:
+        armExtension,
+
+      confidence: Math.round(confidence * 100)
     };
   },
 
@@ -213,7 +280,10 @@ window.ThrowItPoseDetection = {
       return null;
     }
 
-    const arm = this.getArmData(results, side);
+    const arm = this.getArmData(
+      results,
+      side
+    );
 
     return {
       detected: !!arm,
@@ -224,4 +294,4 @@ window.ThrowItPoseDetection = {
 
 };
 
-console.log("ThrowIt Pose Detection module loaded.");
+console.log("ThrowIt Pose Detection V2 loaded.");
