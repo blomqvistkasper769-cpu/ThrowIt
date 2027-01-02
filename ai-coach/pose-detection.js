@@ -50,6 +50,7 @@ window.ThrowItPoseDetection = {
 
     } catch (error) {
       console.error("Pose Detection failed:", error);
+      this.initialized = false;
       return false;
     }
   },
@@ -57,6 +58,7 @@ window.ThrowItPoseDetection = {
   detect(video) {
     if (
       !this.initialized ||
+      !this.poseLandmarker ||
       !video ||
       video.readyState < 2
     ) {
@@ -68,6 +70,7 @@ window.ThrowItPoseDetection = {
         video,
         performance.now()
       );
+
     } catch (error) {
       console.error("Pose detection error:", error);
       return null;
@@ -125,15 +128,30 @@ window.ThrowItPoseDetection = {
       return null;
     }
 
-    const visibility = [
-      shoulder.visibility ?? 0,
-      elbow.visibility ?? 0,
-      wrist.visibility ?? 0
-    ];
+    const points = [shoulder, elbow, wrist];
 
-    const averageVisibility =
-      visibility.reduce((sum, value) => sum + value, 0) /
-      visibility.length;
+    for (const point of points) {
+      if (
+        !Number.isFinite(point.x) ||
+        !Number.isFinite(point.y)
+      ) {
+        return null;
+      }
+    }
+
+    // Use visibility or presence when available.
+    // Some MediaPipe results do not include visibility.
+    const visibility = points.map(point => {
+      if (typeof point.visibility === "number") {
+        return point.visibility;
+      }
+
+      if (typeof point.presence === "number") {
+        return point.presence;
+      }
+
+      return 1;
+    });
 
     if (
       visibility.some(
@@ -142,6 +160,12 @@ window.ThrowItPoseDetection = {
     ) {
       return null;
     }
+
+    const averageVisibility =
+      visibility.reduce(
+        (sum, value) => sum + value,
+        0
+      ) / visibility.length;
 
     const elbowAngle = this.getAngle(
       shoulder,
@@ -159,22 +183,23 @@ window.ThrowItPoseDetection = {
       shoulder: {
         x: shoulder.x,
         y: shoulder.y,
-        visibility: shoulder.visibility
+        visibility: visibility[0]
       },
 
       elbow: {
         x: elbow.x,
         y: elbow.y,
-        visibility: elbow.visibility
+        visibility: visibility[1]
       },
 
       wrist: {
         x: wrist.x,
         y: wrist.y,
-        visibility: wrist.visibility
+        visibility: visibility[2]
       },
 
       elbowAngle: elbowAngle,
+
       confidence: Math.round(
         averageVisibility * 100
       )
@@ -198,3 +223,5 @@ window.ThrowItPoseDetection = {
   }
 
 };
+
+console.log("ThrowIt Pose Detection module loaded.");
