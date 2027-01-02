@@ -4,8 +4,13 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <!-- GOOGLE ADSENSE -->
+  <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6648752010278045"
+       crossorigin="anonymous"></script>
+
   <link rel="stylesheet" href="./style.css">
-    <link rel="stylesheet" href="./ai-coach/ai-coach.css">
+  <link rel="stylesheet" href="./ai-coach/ai-coach.css">
   <title>ThrowIt</title>
 
   <style>
@@ -748,56 +753,55 @@
       <p id="analysisMessage" class="note"></p>
     </div>
 
-<div id="throwItResults" class="ai-coach-results" hidden>
+    <div id="throwItResults" class="ai-coach-results" hidden>
 
-  <h2>ThrowIt Analysis Results</h2>
+      <h2>ThrowIt Analysis Results</h2>
 
-  <p>Your throwing technique measurements</p>
+      <p>Your throwing technique measurements</p>
 
-  <div class="ai-coach-result-grid">
+      <div class="ai-coach-result-grid">
 
-    
-<div class="ai-coach-result-card">
-  <h3>Side View</h3>
+        <div class="ai-coach-result-card">
+          <h3>Side View</h3>
 
-  <p>Average elbow angle</p>
-  <strong id="sideAverageAngle">--°</strong>
+          <p>Average elbow angle</p>
+          <strong id="sideAverageAngle">--°</strong>
 
-  <p>Minimum: <span id="sideMinAngle">--</span>°</p>
-  <p>Maximum: <span id="sideMaxAngle">--</span>°</p>
-  <p>Frames: <span id="sideFrameCount">0</span></p>
+          <p>Minimum: <span id="sideMinAngle">--</span>°</p>
+          <p>Maximum: <span id="sideMaxAngle">--</span>°</p>
+          <p>Frames: <span id="sideFrameCount">0</span></p>
 
-  <p>Tracking Confidence</p>
-  <strong id="sideConfidence">--%</strong>
-</div>
+          <p>Tracking Confidence</p>
+          <strong id="sideConfidence">--%</strong>
+        </div>
 
-<div class="ai-coach-result-card">
-  <h3>Front View</h3>
+        <div class="ai-coach-result-card">
+          <h3>Front View</h3>
 
-  <p>Average elbow angle</p>
-  <strong id="frontAverageAngle">--°</strong>
+          <p>Average elbow angle</p>
+          <strong id="frontAverageAngle">--°</strong>
 
-  <p>Minimum: <span id="frontMinAngle">--</span>°</p>
-  <p>Maximum: <span id="frontMaxAngle">--</span>°</p>
-  <p>Frames: <span id="frontFrameCount">0</span></p>
+          <p>Minimum: <span id="frontMinAngle">--</span>°</p>
+          <p>Maximum: <span id="frontMaxAngle">--</span>°</p>
+          <p>Frames: <span id="frontFrameCount">0</span></p>
 
-  <p>Tracking Confidence</p>
-  <strong id="frontConfidence">--%</strong>
-</div>
+          <p>Tracking Confidence</p>
+          <strong id="frontConfidence">--%</strong>
+        </div>
 
-  </div>
+      </div>
 
-  <h3>Throw Movement</h3>
-  <div id="throwPhases">
-    Waiting for analysis...
-  </div>
+      <h3>Throw Movement</h3>
+      <div id="throwPhases">
+        Waiting for analysis...
+      </div>
 
-  <h3>AI Coach Feedback</h3>
-  <div id="throwFeedback">
-    Your feedback will appear here.
-  </div>
+      <h3>AI Coach Feedback</h3>
+      <div id="throwFeedback">
+        Your feedback will appear here.
+      </div>
 
-</div>
+    </div>
 
     <div class="throw-review">
       <h3>Detected throws</h3>
@@ -1196,7 +1200,6 @@ function openRandomCheckouts() {
 
 /* THROWIT ANALYSIS */
 
-
 async function startAnalysis(type) {
   const message = document.getElementById("analysisMessage");
 
@@ -1242,16 +1245,16 @@ async function startAnalysis(type) {
     }
 
     const displayed =
-  window.ThrowItAICoach.displayResults();
+      window.ThrowItAICoach.displayResults();
 
-if (!displayed) {
-  message.textContent =
-    "Analysis completed, but results could not be displayed.";
-  return;
-}
+    if (!displayed) {
+      message.textContent =
+        "Analysis completed, but results could not be displayed.";
+      return;
+    }
 
-const feedback =
-  window.ThrowItAICoach.getFeedback();
+    const feedback =
+      window.ThrowItAICoach.getFeedback();
 
     const statistics = feedback.statistics;
 
@@ -1295,7 +1298,6 @@ const feedback =
       "Something went wrong during analysis.";
   }
 }
-
 </script>
 
 <script type="module">
@@ -1355,21 +1357,24 @@ async function startThrowIt() {
     } else {
       console.error("throwItAuthInit was not found in auth.js.");
     }
+
     await loadScript("./ai-coach/pose-detection.js");
-console.log("ThrowIt Pose Detection loaded.");
+    console.log("ThrowIt Pose Detection loaded.");
 
-await loadScript("./ai-coach/video-analysis.js");
-console.log("ThrowIt Video Analysis loaded.");
+    await loadScript("./ai-coach/video-analysis.js");
+    console.log("ThrowIt Video Analysis loaded.");
 
-await loadScript("./ai-coach/ai-coach.js");
-console.log("ThrowIt AI Coach loaded.");
-const aiCoachReady = await window.ThrowItAICoach.initialize();
+    await loadScript("./ai-coach/ai-coach.js");
+    console.log("ThrowIt AI Coach loaded.");
 
-if (aiCoachReady) {
-  console.log("ThrowIt AI Coach is ready!");
-} else {
-  console.error("AI Coach failed to initialize.");
-}
+    const aiCoachReady = await window.ThrowItAICoach.initialize();
+
+    if (aiCoachReady) {
+      console.log("ThrowIt AI Coach is ready!");
+    } else {
+      console.error("AI Coach failed to initialize.");
+    }
+
   } catch (error) {
     console.error("ThrowIt loading error:", error);
   }
