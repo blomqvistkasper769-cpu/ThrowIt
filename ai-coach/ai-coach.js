@@ -1,10 +1,10 @@
 
 // =====================================
-// THROWIT AI COACH V2
-// Dart Technique Feedback System
+// THROWIT AI COACH V3
+// Adaptive Dart Technique Analysis
 // =====================================
 
-console.log("ThrowIt AI Coach V2 initialized.");
+console.log("ThrowIt AI Coach V3 initialized.");
 
 window.ThrowItAICoach = {
 
@@ -46,7 +46,7 @@ window.ThrowItAICoach = {
 
     this.initialized = true;
 
-    console.log("ThrowIt AI Coach V2 ready.");
+    console.log("ThrowIt AI Coach V3 ready.");
 
     return true;
   },
@@ -61,7 +61,6 @@ window.ThrowItAICoach = {
     }
 
     this.armSide = side;
-
     return true;
   },
 
@@ -76,10 +75,8 @@ window.ThrowItAICoach = {
 
     return {
       status: "ready",
-
       videos:
         window.ThrowItVideoAnalysis.getVideoStatus(),
-
       message:
         "Ready to analyze throwing technique."
     };
@@ -133,14 +130,12 @@ window.ThrowItAICoach = {
 
     return frames
       .filter(frame => {
-        const arm = frame.arm;
-
-        if (!arm) {
+        if (!frame || !frame.arm) {
           return false;
         }
 
-        const angle = arm.elbowAngle;
-        const confidence = arm.confidence;
+        const angle = frame.arm.elbowAngle;
+        const confidence = frame.arm.confidence;
 
         return (
           typeof angle === "number" &&
@@ -154,6 +149,51 @@ window.ThrowItAICoach = {
         );
       })
       .sort((a, b) => a.time - b.time);
+  },
+
+  // =====================================
+  // AVERAGE
+  // =====================================
+
+  getAverage(values) {
+    const valid = values.filter(value =>
+      typeof value === "number" &&
+      Number.isFinite(value)
+    );
+
+    if (!valid.length) {
+      return null;
+    }
+
+    return valid.reduce(
+      (sum, value) => sum + value,
+      0
+    ) / valid.length;
+  },
+
+  // =====================================
+  // STANDARD DEVIATION
+  // =====================================
+
+  getStandardDeviation(values) {
+    const valid = values.filter(value =>
+      typeof value === "number" &&
+      Number.isFinite(value)
+    );
+
+    if (valid.length < 2) {
+      return null;
+    }
+
+    const average = this.getAverage(valid);
+
+    const variance = this.getAverage(
+      valid.map(value =>
+        Math.pow(value - average, 2)
+      )
+    );
+
+    return Math.sqrt(variance);
   },
 
   // =====================================
@@ -172,41 +212,27 @@ window.ThrowItAICoach = {
       frame => frame.arm.elbowAngle
     );
 
-    const average = angles.reduce(
-      (sum, value) => sum + value,
-      0
-    ) / angles.length;
+    const average = this.getAverage(angles);
 
     const minimum = Math.min(...angles);
     const maximum = Math.max(...angles);
 
     const angleRange = maximum - minimum;
 
-    const averageValue = key => {
-      const values = validFrames
+    const getValues = key => {
+      return validFrames
         .map(frame => frame.arm[key])
         .filter(value =>
           typeof value === "number" &&
           Number.isFinite(value)
         );
-
-      if (!values.length) {
-        return null;
-      }
-
-      return values.reduce(
-        (sum, value) => sum + value,
-        0
-      ) / values.length;
     };
 
+    const averageValue = key =>
+      this.getAverage(getValues(key));
+
     const rangeValue = key => {
-      const values = validFrames
-        .map(frame => frame.arm[key])
-        .filter(value =>
-          typeof value === "number" &&
-          Number.isFinite(value)
-        );
+      const values = getValues(key);
 
       if (!values.length) {
         return null;
@@ -215,46 +241,69 @@ window.ThrowItAICoach = {
       return Math.max(...values) - Math.min(...values);
     };
 
-    const confidenceValues = validFrames
-      .map(frame => frame.arm.confidence)
-      .filter(value =>
-        typeof value === "number" &&
-        Number.isFinite(value)
-      );
+    const confidenceValues =
+      getValues("confidence");
 
     const averageConfidence =
       confidenceValues.length
         ? Math.round(
-            confidenceValues.reduce(
-              (sum, value) => sum + value,
-              0
-            ) / confidenceValues.length
+            this.getAverage(confidenceValues)
           )
         : null;
 
     const smoothed =
       this.smoothAngles(validFrames, 3);
 
+    const angleChanges = [];
+
     let totalChange = 0;
     let largeChanges = 0;
-    let changeCount = 0;
 
     for (let i = 1; i < smoothed.length; i++) {
-      const difference = Math.abs(
+      const difference =
         smoothed[i].smoothedAngle -
-        smoothed[i - 1].smoothedAngle
-      );
+        smoothed[i - 1].smoothedAngle;
 
-      totalChange += difference;
-      changeCount++;
+      const absoluteDifference =
+        Math.abs(difference);
 
-      if (difference > 12) {
+      angleChanges.push(absoluteDifference);
+
+      totalChange += absoluteDifference;
+
+      if (absoluteDifference > 12) {
         largeChanges++;
       }
     }
 
+    const averageChange =
+      angleChanges.length
+        ? totalChange / angleChanges.length
+        : 0;
+
+    const largeChangeRate =
+      angleChanges.length
+        ? largeChanges / angleChanges.length * 100
+        : 0;
+
+    const timeDifferences = [];
+
+    for (let i = 1; i < validFrames.length; i++) {
+      const difference =
+        validFrames[i].time -
+        validFrames[i - 1].time;
+
+      if (
+        typeof difference === "number" &&
+        Number.isFinite(difference) &&
+        difference > 0
+      ) {
+        timeDifferences.push(difference);
+      }
+    }
+
     return {
-      samples: angles.length,
+      samples: validFrames.length,
 
       averageAngle: Math.round(average),
 
@@ -263,6 +312,9 @@ window.ThrowItAICoach = {
       maximumAngle: maximum,
 
       angleRange: angleRange,
+
+      angleStandardDeviation:
+        this.getStandardDeviation(angles),
 
       averageConfidence: averageConfidence,
 
@@ -276,18 +328,28 @@ window.ThrowItAICoach = {
       shoulderAngleRange:
         rangeValue("shoulderAngle"),
 
+      shoulderAngleStandardDeviation:
+        this.getStandardDeviation(
+          getValues("shoulderAngle")
+        ),
+
       averageArmExtension:
         averageValue("armExtension"),
 
       armExtensionRange:
         rangeValue("armExtension"),
 
-      averageChange:
-        changeCount
-          ? totalChange / changeCount
-          : 0,
+      averageChange: averageChange,
+
+      changeStandardDeviation:
+        this.getStandardDeviation(angleChanges),
 
       largeChanges: largeChanges,
+
+      largeChangeRate: largeChangeRate,
+
+      averageFrameInterval:
+        this.getAverage(timeDifferences),
 
       duration:
         validFrames[validFrames.length - 1].time -
@@ -313,11 +375,9 @@ window.ThrowItAICoach = {
 
       const nearby = samples.slice(start, end);
 
-      const average = nearby.reduce(
-        (sum, item) =>
-          sum + item.arm.elbowAngle,
-        0
-      ) / nearby.length;
+      const average = this.getAverage(
+        nearby.map(item => item.arm.elbowAngle)
+      );
 
       return {
         ...sample,
@@ -411,6 +471,42 @@ window.ThrowItAICoach = {
   },
 
   // =====================================
+  // SELECT BEST CAMERA VIEW
+  // =====================================
+
+  selectBestView(side, front) {
+    const views = [
+      { name: "side", stats: side },
+      { name: "front", stats: front }
+    ].filter(view =>
+      view.stats &&
+      view.stats.samples >= 10
+    );
+
+    if (!views.length) {
+      return null;
+    }
+
+    const score = stats => {
+      const confidence =
+        stats.averageConfidence === null
+          ? 50
+          : stats.averageConfidence;
+
+      return (
+        Math.min(stats.samples, 200) * 0.3 +
+        confidence * 0.7
+      );
+    };
+
+    views.sort((a, b) =>
+      score(b.stats) - score(a.stats)
+    );
+
+    return views[0];
+  },
+
+  // =====================================
   // COMPLETE ANALYSIS
   // =====================================
 
@@ -428,10 +524,20 @@ window.ThrowItAICoach = {
     const frontStatistics =
       this.calculateStatistics(results.front);
 
+    const bestView =
+      this.selectBestView(
+        sideStatistics,
+        frontStatistics
+      );
+
     return {
       side: sideStatistics,
 
       front: frontStatistics,
+
+      bestView: bestView
+        ? bestView.name
+        : null,
 
       phases: {
         side: this.detectThrowPhases(results.side),
@@ -465,12 +571,16 @@ window.ThrowItAICoach = {
       };
     }
 
-    // Prefer side view, but allow front view.
+    const selectedView =
+      this.selectBestView(
+        analysis.side,
+        analysis.front
+      );
 
     const stats =
-      analysis.side || analysis.front;
+      selectedView ? selectedView.stats : null;
 
-    if (!stats || stats.samples < 10) {
+    if (!stats) {
       return {
         message:
           "Not enough reliable movement data was detected.",
@@ -479,11 +589,12 @@ window.ThrowItAICoach = {
 
         improvements: [
           "Keep your entire throwing arm visible.",
-          "Use good lighting and keep the camera still."
+          "Use good lighting and keep the camera still.",
+          "Try recording from the side or front."
         ],
 
         exercise:
-          "Record three throws with your shoulder, elbow and wrist visible.",
+          "Record five throws with your shoulder, elbow and wrist visible.",
 
         statistics: analysis
       };
@@ -492,43 +603,85 @@ window.ThrowItAICoach = {
     const strengths = [];
     const improvements = [];
 
+    let exercise =
+      "Make five controlled throws. Return to the same starting position before each throw. Compare the movements in the recordings.";
+
     // =====================================
     // TRACKING QUALITY
     // =====================================
 
     if (
       stats.averageConfidence !== null &&
-      stats.averageConfidence >= 80
+      stats.averageConfidence >= 85
     ) {
       strengths.push(
-        "Your throwing arm was tracked clearly during much of the recording."
+        "The camera tracked your throwing arm clearly during this recording."
+      );
+    } else if (
+      stats.averageConfidence !== null &&
+      stats.averageConfidence < 70
+    ) {
+      improvements.push(
+        "Some parts of your arm were difficult for the camera to track. Improve the lighting and camera position."
       );
     }
 
     if (stats.samples >= 100) {
       strengths.push(
-        "The recording provided plenty of usable movement data."
+        "The recording contained a large amount of usable movement data."
       );
     }
 
     // =====================================
-    // ELBOW MOVEMENT
+    // ELBOW MOVEMENT RANGE
     // =====================================
 
     if (stats.angleRange > 65) {
       improvements.push(
-        "Your elbow angle changed considerably during the recording. Compare individual throws to see whether this movement is repeatable."
+        "A large elbow-angle range was detected. Review whether the movement is consistent across individual throws."
       );
-    }
 
-    if (stats.angleRange < 15) {
+      exercise =
+        "Practise five slow throws. Pause at your starting position, then perform the throwing movement while keeping the video recording.";
+    } else if (stats.angleRange < 15) {
       improvements.push(
-        "Very little elbow movement was detected. Check that the recording captures your complete throwing movement."
+        "Very little elbow-angle change was detected. Check that the complete throwing movement is visible in the recording."
+      );
+
+      exercise =
+        "Record five throws from the side. Make sure the camera can see your shoulder, elbow and wrist throughout each throw.";
+    } else {
+      strengths.push(
+        "The recording showed a measurable change in elbow angle during the throwing movement."
       );
     }
 
     // =====================================
-    // SHOULDER MEASUREMENTS
+    // ELBOW MOVEMENT VARIATION
+    // =====================================
+
+    if (
+      stats.angleStandardDeviation !== null &&
+      stats.angleStandardDeviation > 25
+    ) {
+      improvements.push(
+        "Your elbow angle varied considerably across the recorded frames. Compare the individual throws to investigate this variation."
+      );
+
+      exercise =
+        "Practise five throws using the same starting position. Record each throw and compare the elbow movement.";
+    } else if (
+      stats.angleStandardDeviation !== null &&
+      stats.angleStandardDeviation < 8 &&
+      stats.angleRange > 15
+    ) {
+      strengths.push(
+        "The elbow-angle measurements were relatively concentrated around their average during this recording."
+      );
+    }
+
+    // =====================================
+    // SHOULDER MOVEMENT
     // =====================================
 
     if (
@@ -536,21 +689,64 @@ window.ThrowItAICoach = {
       stats.shoulderAngleRange > 55
     ) {
       improvements.push(
-        "Your shoulder-to-arm angle changed during the recording. Review the video to check whether your shoulder moves during the throw."
+        "The measured shoulder-to-arm angle changed considerably. Review the video to see whether your shoulder moves during the throw."
+      );
+
+      exercise =
+        "Record five slow throws from the side. Pay attention to your shoulder position and compare it between throws.";
+    } else if (
+      stats.shoulderAngleRange !== null &&
+      stats.shoulderAngleRange < 15
+    ) {
+      strengths.push(
+        "The measured shoulder-to-arm angle remained within a relatively narrow range."
       );
     }
 
     // =====================================
-    // TRACKING QUALITY FEEDBACK
+    // MOVEMENT CHANGES
+    // =====================================
+
+    if (stats.averageChange > 8) {
+      improvements.push(
+        "The measured elbow angle changed noticeably between nearby frames. Review the video to check whether the movement is smooth."
+      );
+
+      exercise =
+        "Make five slow, controlled throws. Focus on a consistent movement rather than throwing harder.";
+    } else if (
+      stats.averageChange !== null &&
+      stats.averageChange < 2 &&
+      stats.samples >= 20
+    ) {
+      improvements.push(
+        "Very little angle change was measured between nearby frames. Check whether the recording captures the actual throw."
+      );
+    }
+
+    // =====================================
+    // SUDDEN MOVEMENT CHANGES
+    // =====================================
+
+    if (stats.largeChangeRate > 20) {
+      improvements.push(
+        "Several relatively large angle changes were detected between frames. Check the recording for sudden movements or tracking errors."
+      );
+
+      exercise =
+        "Record five throws at a slower pace. Compare the movement frame by frame to identify sudden changes.";
+    }
+
+    // =====================================
+    // RECORDING QUALITY
     // =====================================
 
     if (
       stats.averageConfidence !== null &&
       stats.averageConfidence < 75
     ) {
-      improvements.push(
-        "Improve your recording setup. Keep your entire throwing arm visible and use better lighting."
-      );
+      exercise =
+        "Record five throws again. Keep your complete throwing arm visible and make sure the lighting is good.";
     }
 
     // =====================================
@@ -559,50 +755,37 @@ window.ThrowItAICoach = {
 
     if (!strengths.length) {
       strengths.push(
-        "Your throwing arm was successfully tracked during the analysis."
+        "Your throwing arm was successfully detected and movement measurements were collected."
       );
     }
 
     if (!improvements.length) {
       improvements.push(
-        "No clear movement issue was detected from this recording. Compare several throws before drawing conclusions about your technique."
+        "No clear movement issue was detected by these measurements. Compare several separate throws before drawing conclusions about your technique."
       );
     }
 
     // =====================================
-    // PERSONALIZED EXERCISE
+    // ANALYSIS SUMMARY
     // =====================================
 
-    let exercise =
-      "Make five throws. Return to the same starting position before each throw. Focus on a controlled and repeatable movement.";
-
-    if (stats.angleRange > 65) {
-      exercise =
-        "Make five slow practice throws. Start from the same arm position each time and review the video to see how your elbow moves.";
-    }
-
-    if (
-      stats.shoulderAngleRange !== null &&
-      stats.shoulderAngleRange > 55
-    ) {
-      exercise =
-        "Make five controlled throws while recording from the side. Review your shoulder position during each throw.";
-    }
-
-    if (
-      stats.averageConfidence !== null &&
-      stats.averageConfidence < 75
-    ) {
-      exercise =
-        "Record five throws again. Move the camera so your complete throwing arm is visible throughout the movement.";
-    }
+    const summary =
+      "Analysis based on the " +
+      selectedView.name +
+      " camera view, using " +
+      stats.samples +
+      " valid frames.";
 
     return {
       message: "Your throwing analysis is complete.",
 
-      strengths: strengths.slice(0, 2),
+      summary: summary,
 
-      improvements: improvements.slice(0, 2),
+      viewUsed: selectedView.name,
+
+      strengths: strengths.slice(0, 3),
+
+      improvements: improvements.slice(0, 3),
 
       exercise: exercise,
 
@@ -669,6 +852,10 @@ window.ThrowItAICoach = {
 
       text += "THROWIT AI COACH\n\n";
 
+      if (feedback.summary) {
+        text += feedback.summary + "\n\n";
+      }
+
       text += "YOUR STRENGTHS\n\n";
 
       feedback.strengths.forEach(item => {
@@ -695,4 +882,4 @@ window.ThrowItAICoach = {
 
 };
 
-console.log("ThrowIt AI Coach V2 loaded.");
+console.log("ThrowIt AI Coach V3 loaded.");
