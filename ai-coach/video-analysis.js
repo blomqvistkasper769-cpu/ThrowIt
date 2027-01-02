@@ -1,8 +1,10 @@
 
-// THROWIT VIDEO ANALYSIS
-// Improved Automatic Video Frame Analysis
+// =====================================
+// THROWIT VIDEO ANALYSIS V2
+// Automatic Multi-View Video Analysis
+// =====================================
 
-console.log("ThrowIt Video Analysis initialized.");
+console.log("ThrowIt Video Analysis V2 initialized.");
 
 window.ThrowItVideoAnalysis = {
 
@@ -13,28 +15,35 @@ window.ThrowItVideoAnalysis = {
   frontResults: [],
 
   analysisCancelled: false,
+  analysisRunning: false,
   minimumConfidence: 50,
 
   initialize() {
-    this.sideVideo = document.getElementById("sidePreview");
-    this.frontVideo = document.getElementById("frontPreview");
+    this.sideVideo =
+      document.getElementById("sidePreview");
 
-    if (!this.sideVideo || !this.frontVideo) {
-      console.error("ThrowIt: Videos not found.");
+    this.frontVideo =
+      document.getElementById("frontPreview");
+
+    if (!this.sideVideo && !this.frontVideo) {
+      console.error("ThrowIt: No video elements found.");
       return false;
     }
 
-    console.log("Both video elements connected.");
+    console.log("Video elements connected.");
+
     return true;
   },
 
   getVideoStatus() {
     return {
       sideReady: !!this.sideVideo &&
-        this.sideVideo.readyState >= 2,
+        this.sideVideo.readyState >= 2 &&
+        Number.isFinite(this.sideVideo.duration),
 
       frontReady: !!this.frontVideo &&
-        this.frontVideo.readyState >= 2,
+        this.frontVideo.readyState >= 2 &&
+        Number.isFinite(this.frontVideo.duration),
 
       sideDuration: this.sideVideo?.duration || 0,
       frontDuration: this.frontVideo?.duration || 0
@@ -46,7 +55,9 @@ window.ThrowItVideoAnalysis = {
       return false;
     }
 
-    this.frontVideo.currentTime = this.sideVideo.currentTime;
+    this.frontVideo.currentTime =
+      this.sideVideo.currentTime;
+
     return true;
   },
 
@@ -62,14 +73,21 @@ window.ThrowItVideoAnalysis = {
       return null;
     }
 
-    const poseDetection = window.ThrowItPoseDetection;
+    const poseDetection =
+      window.ThrowItPoseDetection;
 
-    if (!poseDetection || !poseDetection.initialized) {
-      console.error("Pose Detection is not ready.");
+    if (
+      !poseDetection ||
+      !poseDetection.initialized
+    ) {
       return null;
     }
 
-    const result = poseDetection.analyzePose(video, armSide);
+    const result =
+      poseDetection.analyzePose(
+        video,
+        armSide
+      );
 
     if (!result || !result.arm) {
       return null;
@@ -115,6 +133,7 @@ window.ThrowItVideoAnalysis = {
   resetResults() {
     this.sideResults = [];
     this.frontResults = [];
+
     this.analysisCancelled = false;
   },
 
@@ -146,15 +165,14 @@ window.ThrowItVideoAnalysis = {
         Number.isFinite(value)
       );
 
-    if (values.length === 0) {
+    if (!values.length) {
       return 0;
     }
 
-    const average =
+    return Math.round(
       values.reduce((sum, value) => sum + value, 0) /
-      values.length;
-
-    return Math.round(average);
+      values.length
+    );
   },
 
   async waitForSeek(video, targetTime) {
@@ -164,10 +182,10 @@ window.ThrowItVideoAnalysis = {
       return true;
     }
 
-    return new Promise((resolve) => {
+    return new Promise(resolve => {
       let finished = false;
 
-      const complete = (success) => {
+      const complete = success => {
         if (finished) return;
 
         finished = true;
@@ -209,7 +227,10 @@ window.ThrowItVideoAnalysis = {
     armSide = "right",
     interval = 0.1
   ) {
-    if (!video || video.readyState < 2) {
+    if (
+      !video ||
+      video.readyState < 2
+    ) {
       return {
         success: false,
         message: "Video is not ready."
@@ -242,6 +263,7 @@ window.ThrowItVideoAnalysis = {
     video.pause();
 
     const results = [];
+
     let framesChecked = 0;
 
     try {
@@ -256,7 +278,7 @@ window.ThrowItVideoAnalysis = {
 
         const targetTime = Math.min(
           time,
-          duration - 0.001
+          Math.max(0, duration - 0.001)
         );
 
         const seeked = await this.waitForSeek(
@@ -289,7 +311,7 @@ window.ThrowItVideoAnalysis = {
       }
 
       return {
-        success: true,
+        success: !this.analysisCancelled,
         cancelled: this.analysisCancelled,
         camera: camera,
         framesChecked: framesChecked,
@@ -311,7 +333,10 @@ window.ThrowItVideoAnalysis = {
       try {
         await this.waitForSeek(
           video,
-          Math.min(originalTime, duration - 0.001)
+          Math.min(
+            originalTime,
+            Math.max(0, duration - 0.001)
+          )
         );
       } catch (error) {
         console.warn("Could not restore video position.");
@@ -323,69 +348,97 @@ window.ThrowItVideoAnalysis = {
     mode = "full",
     armSide = "right"
   ) {
-    this.resetResults();
-
-    const status = this.getVideoStatus();
-
-    if (mode === "full") {
-      if (!status.sideReady || !status.frontReady) {
-        return {
-          success: false,
-          message: "Both videos are required."
-        };
-      }
-
-      const side = await this.analyzeVideo(
-        this.sideVideo,
-        "side",
-        armSide
-      );
-
-      if (!side.success || side.cancelled) {
-        return {
-          success: false,
-          side: side
-        };
-      }
-
-      const front = await this.analyzeVideo(
-        this.frontVideo,
-        "front",
-        armSide
-      );
-
-      return {
-        success: front.success,
-        side: side,
-        front: front
-      };
-    }
-
-    const video = status.sideReady
-      ? this.sideVideo
-      : this.frontVideo;
-
-    const camera = status.sideReady
-      ? "side"
-      : "front";
-
-    if (!video || video.readyState < 2) {
+    if (this.analysisRunning) {
       return {
         success: false,
-        message: "Please upload a video."
+        message: "Analysis is already running."
       };
     }
 
-    const result = await this.analyzeVideo(
-      video,
-      camera,
-      armSide
-    );
+    this.resetResults();
 
-    return {
-      success: result.success,
-      [camera]: result
-    };
+    this.analysisRunning = true;
+
+    try {
+      const status = this.getVideoStatus();
+
+      const videos = [];
+
+      if (status.sideReady) {
+        videos.push({
+          video: this.sideVideo,
+          camera: "side"
+        });
+      }
+
+      if (status.frontReady) {
+        videos.push({
+          video: this.frontVideo,
+          camera: "front"
+        });
+      }
+
+      if (!videos.length) {
+        return {
+          success: false,
+          message: "Please upload a video first."
+        };
+      }
+
+      if (mode !== "full") {
+        const preferred = videos.find(
+          item => item.camera === mode
+        );
+
+        const selected = preferred || videos[0];
+
+        videos.length = 0;
+        videos.push(selected);
+      }
+
+      const output = {
+        success: true,
+        side: null,
+        front: null
+      };
+
+      for (const item of videos) {
+        if (this.analysisCancelled) {
+          break;
+        }
+
+        const result = await this.analyzeVideo(
+          item.video,
+          item.camera,
+          armSide
+        );
+
+        output[item.camera] = result;
+
+        if (!result.success) {
+          output.success = false;
+          break;
+        }
+      }
+
+      output.cancelled = this.analysisCancelled;
+
+      output.results = this.getAnalysisResults();
+
+      if (
+        !output.results.totalSideFrames &&
+        !output.results.totalFrontFrames
+      ) {
+        output.success = false;
+        output.message =
+          "No reliable body movement was detected. Try improving the camera position and lighting.";
+      }
+
+      return output;
+
+    } finally {
+      this.analysisRunning = false;
+    }
   },
 
   cancelAnalysis() {
@@ -409,3 +462,5 @@ window.ThrowItVideoAnalysis = {
   }
 
 };
+
+console.log("ThrowIt Video Analysis V2 loaded.");
