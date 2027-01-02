@@ -1,10 +1,10 @@
 
 // =====================================
-// THROWIT VIDEO ANALYSIS V2
-// Automatic Multi-View Video Analysis
+// THROWIT VIDEO ANALYSIS V3
+// Fast Multi-View Video Analysis
 // =====================================
 
-console.log("ThrowIt Video Analysis V2 initialized.");
+console.log("ThrowIt Video Analysis V3 initialized.");
 
 window.ThrowItVideoAnalysis = {
 
@@ -17,6 +17,9 @@ window.ThrowItVideoAnalysis = {
   analysisCancelled: false,
   analysisRunning: false,
   minimumConfidence: 50,
+
+  playbackSpeed: 3.5,
+  analysisInterval: 0.25,
 
   initialize() {
     this.sideVideo =
@@ -34,6 +37,10 @@ window.ThrowItVideoAnalysis = {
 
     return true;
   },
+
+  // =====================================
+  // VIDEO STATUS
+  // =====================================
 
   getVideoStatus() {
     return {
@@ -67,6 +74,10 @@ window.ThrowItVideoAnalysis = {
       front: this.frontVideo?.currentTime || 0
     };
   },
+
+  // =====================================
+  // FRAME ANALYSIS
+  // =====================================
 
   analyzeFrame(video, camera, armSide = "right") {
     if (!video || video.readyState < 2) {
@@ -130,6 +141,10 @@ window.ThrowItVideoAnalysis = {
     };
   },
 
+  // =====================================
+  // RESET RESULTS
+  // =====================================
+
   resetResults() {
     this.sideResults = [];
     this.frontResults = [];
@@ -153,6 +168,10 @@ window.ThrowItVideoAnalysis = {
     return true;
   },
 
+  // =====================================
+  // CONFIDENCE
+  // =====================================
+
   getAverageConfidence(frames) {
     if (!frames || frames.length === 0) {
       return 0;
@@ -175,57 +194,25 @@ window.ThrowItVideoAnalysis = {
     );
   },
 
-  async waitForSeek(video, targetTime) {
-    if (
-      Math.abs(video.currentTime - targetTime) < 0.001
-    ) {
-      return true;
-    }
+  // =====================================
+  // WAIT FOR VIDEO FRAME
+  // =====================================
 
+  waitForNextFrame() {
     return new Promise(resolve => {
-      let finished = false;
-
-      const complete = success => {
-        if (finished) return;
-
-        finished = true;
-
-        clearTimeout(timeout);
-
-        video.removeEventListener(
-          "seeked",
-          onSeeked
-        );
-
-        resolve(success);
-      };
-
-      const onSeeked = () => complete(true);
-
-      const timeout = setTimeout(
-        () => complete(false),
-        5000
-      );
-
-      video.addEventListener(
-        "seeked",
-        onSeeked,
-        { once: true }
-      );
-
-      try {
-        video.currentTime = targetTime;
-      } catch (error) {
-        complete(false);
-      }
+      requestAnimationFrame(resolve);
     });
   },
+
+  // =====================================
+  // FAST PLAYBACK ANALYSIS
+  // =====================================
 
   async analyzeVideo(
     video,
     camera,
     armSide = "right",
-    interval = 0.1
+    interval = this.analysisInterval
   ) {
     if (
       !video ||
@@ -258,13 +245,190 @@ window.ThrowItVideoAnalysis = {
     }
 
     const originalTime = video.currentTime;
-    const duration = video.duration;
+    const originalPlaybackRate = video.playbackRate;
+    const wasPaused = video.paused;
 
-    video.pause();
+    const duration = video.duration;
 
     const results = [];
 
     let framesChecked = 0;
+    let playbackStarted = false;
+
+    try {
+      video.pause();
+
+      video.playbackRate = this.playbackSpeed;
+
+      let nextSampleTime = 0;
+
+      try {
+        await video.play();
+        playbackStarted = true;
+      } catch (playError) {
+        console.warn(
+          "Fast playback unavailable. Using frame seeking.",
+          playError
+        );
+
+        return await this.analyzeVideoBySeeking(
+          video,
+          camera,
+          armSide,
+          interval,
+          originalTime
+        );
+      }
+
+      while (
+        !this.analysisCancelled &&
+        !video.ended &&
+        video.currentTime < duration
+      ) {
+        await this.waitForNextFrame();
+
+        if (this.analysisCancelled) {
+          break;
+        }
+
+        if (
+          video.readyState < 2 ||
+          video.seeking
+        ) {
+          continue;
+        }
+
+        const currentTime = video.currentTime;
+
+        if (currentTime >= nextSampleTime) {
+          const frame = this.analyzeFrame(
+            video,
+            camera,
+            armSide
+          );
+
+          framesChecked++;
+
+          if (frame) {
+            results.push(frame);
+          }
+
+          nextSampleTime =
+            currentTime + interval;
+        }
+      }
+
+      if (camera === "side") {
+        this.sideResults = results;
+      } else if (camera === "front") {
+        this.frontResults = results;
+      }
+
+      return {
+        success: !this.analysisCancelled,
+        cancelled: this.analysisCancelled,
+        camera: camera,
+        framesChecked: framesChecked,
+        framesAnalyzed: results.length,
+        averageConfidence:
+          this.getAverageConfidence(results),
+        duration: duration,
+        playbackSpeed: this.playbackSpeed
+      };
+
+    } catch (error) {
+      console.error("Video analysis failed:", error);
+
+      return {
+        success: false,
+        message: error.message
+      };
+
+    } finally {
+      video.pause();
+
+      video.playbackRate =
+        originalPlaybackRate;
+
+      try {
+        video.currentTime = Math.min(
+          originalTime,
+          Math.max(0, duration - 0.001)
+        );
+      } catch (error) {
+        console.warn(
+          "Could not restore video position."
+        );
+      }
+
+      if (!wasPaused && playbackStarted) {
+        // Keep the video paused after analysis
+        // so the user can review the result.
+      }
+    }
+  },
+
+  // =====================================
+  // FALLBACK FRAME SEEKING
+  // =====================================
+
+  async analyzeVideoBySeeking(
+    video,
+    camera,
+    armSide,
+    interval,
+    originalTime
+  ) {
+    const duration = video.duration;
+    const results = [];
+
+    let framesChecked = 0;
+
+    const waitForSeek = async targetTime => {
+      if (
+        Math.abs(video.currentTime - targetTime) < 0.01
+      ) {
+        return true;
+      }
+
+      return new Promise(resolve => {
+        let finished = false;
+
+        const complete = success => {
+          if (finished) return;
+
+          finished = true;
+
+          clearTimeout(timeout);
+
+          video.removeEventListener(
+            "seeked",
+            onSeeked
+          );
+
+          resolve(success);
+        };
+
+        const onSeeked = () => complete(true);
+
+        const timeout = setTimeout(
+          () => complete(false),
+          1200
+        );
+
+        video.addEventListener(
+          "seeked",
+          onSeeked,
+          { once: true }
+        );
+
+        try {
+          video.currentTime = targetTime;
+        } catch (error) {
+          complete(false);
+        }
+      });
+    };
 
     try {
       for (
@@ -281,13 +445,10 @@ window.ThrowItVideoAnalysis = {
           Math.max(0, duration - 0.001)
         );
 
-        const seeked = await this.waitForSeek(
-          video,
-          targetTime
-        );
+        const seeked =
+          await waitForSeek(targetTime);
 
         if (!seeked) {
-          console.warn("Could not seek to:", time);
           continue;
         }
 
@@ -318,31 +479,27 @@ window.ThrowItVideoAnalysis = {
         framesAnalyzed: results.length,
         averageConfidence:
           this.getAverageConfidence(results),
-        duration: duration
-      };
-
-    } catch (error) {
-      console.error("Video analysis failed:", error);
-
-      return {
-        success: false,
-        message: error.message
+        duration: duration,
+        fallback: true
       };
 
     } finally {
+      video.pause();
+
       try {
-        await this.waitForSeek(
-          video,
-          Math.min(
-            originalTime,
-            Math.max(0, duration - 0.001)
-          )
+        video.currentTime = Math.min(
+          originalTime,
+          Math.max(0, duration - 0.001)
         );
       } catch (error) {
-        console.warn("Could not restore video position.");
+        console.warn("Could not restore video.");
       }
     }
   },
+
+  // =====================================
+  // ANALYZE UPLOADED VIDEOS
+  // =====================================
 
   async analyzeUploadedVideos(
     mode = "full",
@@ -436,14 +593,33 @@ window.ThrowItVideoAnalysis = {
 
       return output;
 
+    } catch (error) {
+      console.error(
+        "Uploaded video analysis failed:",
+        error
+      );
+
+      return {
+        success: false,
+        message: error.message
+      };
+
     } finally {
       this.analysisRunning = false;
     }
   },
 
+  // =====================================
+  // CANCEL ANALYSIS
+  // =====================================
+
   cancelAnalysis() {
     this.analysisCancelled = true;
   },
+
+  // =====================================
+  // GET RESULTS
+  // =====================================
 
   getAnalysisResults() {
     return {
@@ -463,4 +639,4 @@ window.ThrowItVideoAnalysis = {
 
 };
 
-console.log("ThrowIt Video Analysis V2 loaded.");
+console.log("ThrowIt Video Analysis V3 loaded.");
