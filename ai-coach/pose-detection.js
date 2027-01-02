@@ -1,10 +1,11 @@
 
 // =====================================
-// THROWIT POSE DETECTION V2
-// MediaPipe Body & Arm Tracking
+// THROWIT POSE DETECTION V3
+// Fast MediaPipe Lite Model
+// GPU with automatic CPU fallback
 // =====================================
 
-console.log("ThrowIt Pose Detection V2 initialized.");
+console.log("ThrowIt Pose Detection V3 initialized.");
 
 window.ThrowItPoseDetection = {
 
@@ -12,9 +13,23 @@ window.ThrowItPoseDetection = {
   initialized: false,
   visibilityThreshold: 0.5,
   lastTimestamp: -1,
+  activeDelegate: null,
+
+  modelAssetPath:
+    "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task",
+
+  // =====================================
+  // INITIALIZATION
+  // =====================================
 
   async initialize() {
     try {
+      if (this.initialized && this.poseLandmarker) {
+        return true;
+      }
+
+      console.log("Loading MediaPipe Lite model...");
+
       await window.ThrowItPoseReady;
 
       const pose = window.ThrowItPose;
@@ -28,28 +43,64 @@ window.ThrowItPoseDetection = {
           "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
         );
 
-      this.poseLandmarker =
-        await pose.PoseLandmarker.createFromOptions(
-          vision,
-          {
-            baseOptions: {
-              modelAssetPath:
-                "https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_full/float16/1/pose_landmarker_full.task"
-            },
+      const options = {
+        baseOptions: {
+          modelAssetPath: this.modelAssetPath,
+          delegate: "GPU"
+        },
 
-            runningMode: "VIDEO",
-            numPoses: 1,
+        runningMode: "VIDEO",
+        numPoses: 1,
 
-            minPoseDetectionConfidence: 0.5,
-            minPosePresenceConfidence: 0.5,
-            minTrackingConfidence: 0.5
-          }
+        minPoseDetectionConfidence: 0.5,
+        minPosePresenceConfidence: 0.5,
+        minTrackingConfidence: 0.5
+      };
+
+      // Try GPU first.
+
+      try {
+        console.log("Trying GPU acceleration...");
+
+        this.poseLandmarker =
+          await pose.PoseLandmarker.createFromOptions(
+            vision,
+            options
+          );
+
+        this.activeDelegate = "GPU";
+
+        console.log("GPU acceleration enabled.");
+
+      } catch (gpuError) {
+        console.warn(
+          "GPU unavailable. Switching to CPU.",
+          gpuError
         );
+
+        // CPU fallback.
+
+        options.baseOptions.delegate = "CPU";
+
+        this.poseLandmarker =
+          await pose.PoseLandmarker.createFromOptions(
+            vision,
+            options
+          );
+
+        this.activeDelegate = "CPU";
+
+        console.log("CPU fallback enabled.");
+      }
 
       this.initialized = true;
       this.lastTimestamp = -1;
 
-      console.log("ThrowIt Pose Detection V2 ready.");
+      console.log(
+        "ThrowIt Pose Detection V3 ready.",
+        "Delegate:",
+        this.activeDelegate
+      );
 
       return true;
 
@@ -57,10 +108,15 @@ window.ThrowItPoseDetection = {
       console.error("Pose Detection failed:", error);
 
       this.initialized = false;
+      this.poseLandmarker = null;
 
       return false;
     }
   },
+
+  // =====================================
+  // DETECT POSE
+  // =====================================
 
   detect(video) {
     if (
@@ -73,7 +129,8 @@ window.ThrowItPoseDetection = {
     }
 
     try {
-      let timestamp = Math.round(performance.now());
+      let timestamp =
+        Math.round(performance.now());
 
       if (timestamp <= this.lastTimestamp) {
         timestamp = this.lastTimestamp + 1;
@@ -91,6 +148,10 @@ window.ThrowItPoseDetection = {
       return null;
     }
   },
+
+  // =====================================
+  // CALCULATE ANGLE
+  // =====================================
 
   getAngle(a, b, c) {
     if (!a || !b || !c) {
@@ -112,6 +173,10 @@ window.ThrowItPoseDetection = {
     return Math.round(degrees);
   },
 
+  // =====================================
+  // CALCULATE DISTANCE
+  // =====================================
+
   getDistance(a, b) {
     if (!a || !b) {
       return null;
@@ -122,6 +187,10 @@ window.ThrowItPoseDetection = {
       Math.pow(a.y - b.y, 2)
     );
   },
+
+  // =====================================
+  // LANDMARK VISIBILITY
+  // =====================================
 
   getPointVisibility(point) {
     if (!point) {
@@ -138,6 +207,10 @@ window.ThrowItPoseDetection = {
 
     return 1;
   },
+
+  // =====================================
+  // ARM DATA
+  // =====================================
 
   getArmData(results, side = "right") {
     if (
@@ -170,6 +243,7 @@ window.ThrowItPoseDetection = {
     const elbow = landmarks[indexes.elbow];
     const wrist = landmarks[indexes.wrist];
     const hip = landmarks[indexes.hip];
+
     const oppositeShoulder =
       landmarks[indexes.oppositeShoulder];
 
@@ -273,6 +347,10 @@ window.ThrowItPoseDetection = {
     };
   },
 
+  // =====================================
+  // COMPLETE POSE ANALYSIS
+  // =====================================
+
   analyzePose(video, side = "right") {
     const results = this.detect(video);
 
@@ -294,4 +372,4 @@ window.ThrowItPoseDetection = {
 
 };
 
-console.log("ThrowIt Pose Detection V2 loaded.");
+console.log("ThrowIt Pose Detection V3 loaded.");
