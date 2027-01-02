@@ -1,7 +1,7 @@
 
 // =====================================
 // THROWIT AI COACH
-// Movement Analysis and Feedback System
+// Dart Technique Feedback System
 // =====================================
 
 console.log("ThrowIt AI Coach initialized.");
@@ -150,13 +150,43 @@ window.ThrowItAICoach = {
           )
         : null;
 
+    // Calculate how much the elbow angle changes
+    // between consecutive frames.
+
+    const smoothed = this.smoothAngles(validFrames, 3);
+
+    let totalChange = 0;
+    let largeChanges = 0;
+    let changeCount = 0;
+
+    for (let i = 1; i < smoothed.length; i++) {
+      const difference = Math.abs(
+        smoothed[i].smoothedAngle -
+        smoothed[i - 1].smoothedAngle
+      );
+
+      totalChange += difference;
+      changeCount++;
+
+      if (difference > 12) {
+        largeChanges++;
+      }
+    }
+
+    const averageChange =
+      changeCount > 0
+        ? totalChange / changeCount
+        : 0;
+
     return {
       samples: angles.length,
       averageAngle: Math.round(average),
       minimumAngle: Math.min(...angles),
       maximumAngle: Math.max(...angles),
       angleRange: Math.max(...angles) - Math.min(...angles),
-      averageConfidence: averageConfidence
+      averageConfidence: averageConfidence,
+      averageChange: averageChange,
+      largeChanges: largeChanges
     };
   },
 
@@ -282,19 +312,13 @@ window.ThrowItAICoach = {
     const frontStatistics =
       this.calculateStatistics(results.front);
 
-    const sidePhases =
-      this.detectThrowPhases(results.side);
-
-    const frontPhases =
-      this.detectThrowPhases(results.front);
-
     return {
       side: sideStatistics,
       front: frontStatistics,
 
       phases: {
-        side: sidePhases,
-        front: frontPhases
+        side: this.detectThrowPhases(results.side),
+        front: this.detectThrowPhases(results.front)
       },
 
       totalFrames:
@@ -324,79 +348,102 @@ window.ThrowItAICoach = {
 
     const stats = analysis.side;
 
-    // We focus on side view.
-    // Front view is optional.
+    // Only the side view is required.
 
     if (!stats || stats.samples < 10) {
-      improvements.push(
-        "Try recording from the side with your throwing arm clearly visible."
-      );
-
-      improvements.push(
-        "Make sure the lighting is good and your elbow and wrist can be seen."
-      );
-
       return {
-        message: "The video did not provide enough reliable movement data.",
-        strengths: strengths,
-        improvements: improvements,
+        message: "Not enough reliable movement data was detected.",
+        strengths: [],
+        improvements: [
+          "Record from the side with your entire throwing arm visible.",
+          "Keep the camera still during all three throws.",
+          "Make sure your shoulder, elbow and wrist are visible.",
+          "Use good lighting so the camera can track your arm."
+        ],
         statistics: analysis
       };
     }
+
+    // =====================================
+    // WHAT THE PLAYER DID WELL
+    // =====================================
 
     if (
       stats.averageConfidence !== null &&
       stats.averageConfidence >= 80
     ) {
       strengths.push(
-        "Your throwing arm was clearly visible during the analysis."
-      );
-    }
-
-    if (
-      stats.averageConfidence !== null &&
-      stats.averageConfidence < 65
-    ) {
-      improvements.push(
-        "Try to make your throwing arm easier to see by improving the camera angle and lighting."
-      );
-    }
-
-    if (stats.angleRange >= 15 && stats.angleRange <= 65) {
-      strengths.push(
-        "Your elbow showed a noticeable range of movement during the throw."
-      );
-    }
-
-    if (stats.angleRange > 65) {
-      improvements.push(
-        "Your elbow movement varied a lot during the recording. Try to make your throwing motion more consistent."
-      );
-    }
-
-    if (stats.angleRange < 15) {
-      improvements.push(
-        "The analysis detected very little elbow movement. Make sure the full throwing motion is visible in the video."
+        "Your throwing arm was clearly visible throughout much of the recording."
       );
     }
 
     if (stats.samples >= 100) {
       strengths.push(
-        "The video provided plenty of usable movement information."
+        "The camera successfully tracked your arm through many frames."
+      );
+    }
+
+    if (
+      stats.angleRange >= 15 &&
+      stats.angleRange <= 65
+    ) {
+      strengths.push(
+        "Your elbow showed a clear range of movement during the recording."
       );
     }
 
     if (strengths.length === 0) {
       strengths.push(
-        "Your throwing arm could be tracked during the video."
+        "Your throwing arm could be tracked during the analysis."
       );
     }
 
-    if (improvements.length === 0) {
+    // =====================================
+    // WHAT THE PLAYER CAN IMPROVE
+    // =====================================
+
+    if (
+      stats.averageConfidence !== null &&
+      stats.averageConfidence < 75
+    ) {
       improvements.push(
-        "Keep practising and aim for a repeatable throwing movement."
+        "Improve your recording position. Keep your throwing arm clearly visible and avoid shadows or obstructions."
       );
     }
+
+    if (stats.angleRange > 65) {
+      improvements.push(
+        "Your elbow angle changed considerably during the recording. Review your three throws and try to use a more repeatable arm position."
+      );
+
+      improvements.push(
+        "Practise making three throws with the same starting position before increasing your speed."
+      );
+    }
+
+    if (stats.angleRange < 15) {
+      improvements.push(
+        "Very little elbow movement was detected. Check that the video includes the complete throwing motion, from preparation through follow-through."
+      );
+    }
+
+    if (
+      stats.largeChanges >= 3 &&
+      stats.samples >= 20
+    ) {
+      improvements.push(
+        "Some rapid changes in elbow angle were detected. Try practising a controlled throwing movement instead of rushing the motion."
+      );
+    }
+
+    // Always give a practical training suggestion.
+    improvements.push(
+      "Practice three throws in a row while keeping the same stance and starting position. Compare the movements and work towards repeating the same technique."
+    );
+
+    improvements.push(
+      "After releasing each dart, practise holding your arm naturally towards the target for a moment. This helps you focus on a consistent follow-through."
+    );
 
     return {
       message: "Your throwing analysis is complete.",
@@ -421,7 +468,8 @@ window.ThrowItAICoach = {
       return false;
     }
 
-    // Hide the technical movement information.
+    // Hide technical movement information.
+
     const phaseBox =
       document.getElementById("throwPhases");
 
@@ -430,7 +478,8 @@ window.ThrowItAICoach = {
       phaseBox.hidden = true;
     }
 
-    // Hide technical measurement elements.
+    // Hide technical measurements.
+
     [
       "sideAverageAngle",
       "sideMinAngle",
@@ -445,14 +494,14 @@ window.ThrowItAICoach = {
     ].forEach(id => {
       const element = document.getElementById(id);
 
-      if (element) {
-        const container = element.parentElement;
-
-        if (container) {
-          container.hidden = true;
-        }
+      if (element && element.parentElement) {
+        element.parentElement.hidden = true;
       }
     });
+
+    // =====================================
+    // DISPLAY COACH FEEDBACK
+    // =====================================
 
     const feedbackBox =
       document.getElementById("throwFeedback");
@@ -460,29 +509,22 @@ window.ThrowItAICoach = {
     if (feedbackBox) {
       let feedbackText = "";
 
-      feedbackText += "YOUR THROWING ANALYSIS\n\n";
+      feedbackText +=
+        "THROWIT AI COACH\n\n";
 
-      feedbackText += "WHAT YOU DID WELL\n\n";
+      feedbackText +=
+        "YOUR STRENGTHS\n\n";
 
-      if (feedback.strengths.length === 0) {
-        feedbackText +=
-          "Not enough information to identify strengths yet.\n";
-      } else {
-        feedback.strengths.forEach(item => {
-          feedbackText += "✓ " + item + "\n\n";
-        });
-      }
+      feedback.strengths.forEach(item => {
+        feedbackText += "✓ " + item + "\n\n";
+      });
 
-      feedbackText += "\nWHAT YOU CAN IMPROVE\n\n";
+      feedbackText +=
+        "WHAT YOU CAN IMPROVE\n\n";
 
-      if (feedback.improvements.length === 0) {
-        feedbackText +=
-          "Keep practising and working on consistency.\n";
-      } else {
-        feedback.improvements.forEach(item => {
-          feedbackText += "• " + item + "\n\n";
-        });
-      }
+      feedback.improvements.forEach(item => {
+        feedbackText += "• " + item + "\n\n";
+      });
 
       feedbackBox.textContent = feedbackText;
     }
